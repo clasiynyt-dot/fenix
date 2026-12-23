@@ -1,0 +1,199 @@
+package dev.spring.rpm;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.util.Util;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.zip.ZipFile;
+
+public class PackScreen extends Screen {
+    private static final String[] CATEGORIES = {"Талисманы", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
+            "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky", "Оптимизация"};
+
+    private record Theme(String name, int panel, int item, int accent, int text) {}
+
+    private static final Theme[] THEMES = {
+            new Theme("Прозрачная", 0x90101018, 0x40FFFFFF, 0xFF7FD4FF, 0xFFFFFFFF),
+            new Theme("Зимняя", 0xE0DCEBF7, 0xFFFFFFFF, 0xFF3C8DDE, 0xFF12324F),
+            new Theme("Летняя", 0xE0FFF1C9, 0xFFFFFBEA, 0xFFFF8A00, 0xFF4A2B00),
+            new Theme("Весенняя", 0xE0E6F6DF, 0xFFFFF0F5, 0xFFE66A9C, 0xFF24401F),
+            new Theme("Осенняя", 0xE03A2416, 0xFF5A3820, 0xFFE8A33D, 0xFFFFE9C7)};
+
+    private final Config config;
+    private int category;
+    private int scroll;
+    private String status = "Перетащите ZIP в окно игры";
+
+    public PackScreen(Config config) {
+        super(Component.literal("Resource Pack Manager"));
+        this.config = config;
+    }
+
+    private int left() { return Math.max(4, width / 2 - 200); }
+    private int right() { return Math.min(width - 4, width / 2 + 200); }
+    private int top() { return Math.max(4, height / 2 - 118); }
+    private int bottom() { return top() + 232; }
+    private int listLeft() { return left() + 90; }
+    private int visibleRows() { return 9; }
+
+    private List<Config.Entry> shown() {
+        return config.packs.stream().filter(e -> e.category == category).toList();
+    }
+
+    private void box(GuiGraphicsExtractor g, int x1, int y1, int x2, int color, String label) {
+        g.fill(x1, y1, x2, y1 + 12, color);
+        g.text(font, font.plainSubstrByWidth(label, x2 - x1 - 6), x1 + 3, y1 + 2, THEMES[theme()].text(), false);
+    }
+
+    private int theme() {
+        return Math.floorMod(config.theme, THEMES.length);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        Theme t = THEMES[theme()];
+        g.fill(left(), top(), right(), bottom(), t.panel());
+
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            int y = top() + 4 + i * 13;
+            box(g, left() + 4, y, left() + 84, i == category ? t.accent() : t.item(), CATEGORIES[i]);
+        }
+
+        List<Config.Entry> list = shown();
+        for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {
+            Config.Entry e = list.get(row + scroll);
+            int y = top() + 4 + row * 20;
+            g.fill(listLeft(), y, right() - 4, y + 18, e.selected ? t.accent() : t.item());
+            g.text(font, font.plainSubstrByWidth(e.file, right() - listLeft() - 50), listLeft() + 5, y + 5, t.text(), false);
+            g.text(font, "▲", right() - 34, y + 5, t.text(), false);
+            g.text(font, "✕", right() - 16, y + 5, t.text(), false);
+        }
+        if (list.isEmpty()) g.text(font, "Здесь пока пусто", listLeft() + 5, top() + 10, t.text(), false);
+
+        g.text(font, font.plainSubstrByWidth(status, right() - listLeft() - 8), listLeft(), bottom() - 40, t.text(), false);
+        int y = bottom() - 24;
+        box(g, listLeft(), y, listLeft() + 90, t.accent(), "Применить");
+        box(g, listLeft() + 94, y, listLeft() + 174, t.item(), "Сбросить");
+        box(g, listLeft() + 178, y, right() - 4, t.item(), "Тема: " + t.name());
+    }
+
+    private static boolean in(double x, double y, int x1, int y1, int x2, int h) {
+        return x >= x1 && x < x2 && y >= y1 && y < y1 + h;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double x = event.x(), y = event.y();
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            if (in(x, y, left() + 4, top() + 4 + i * 13, left() + 84, 12)) {
+                category = i;
+                scroll = 0;
+                return true;
+            }
+        }
+        List<Config.Entry> list = shown();
+        for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {
+            if (!in(x, y, listLeft(), top() + 4 + row * 20, right() - 4, 18)) continue;
+            Config.Entry e = list.get(row + scroll);
+            if (x >= right() - 20) {
+                config.packs.remove(e);
+                status = "Убран из библиотеки. Файл сохранён";
+            } else if (x >= right() - 38) {
+                moveUp(list, row + scroll);
+            } else {
+                e.selected = !e.selected;
+            }
+            config.save();
+            return true;
+        }
+        int by = bottom() - 24;
+        if (in(x, y, listLeft(), by, listLeft() + 90, 12)) {
+            apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+        } else if (in(x, y, listLeft() + 94, by, listLeft() + 174, 12)) {
+            config.packs.forEach(e -> e.selected = false);
+            apply(List.of());
+        } else if (in(x, y, listLeft() + 178, by, right() - 4, 12)) {
+            config.theme = (theme() + 1) % THEMES.length;
+            config.save();
+        } else {
+            return super.mouseClicked(event, doubleClick);
+        }
+        return true;
+    }
+
+    /** Lower in the list means higher priority in game. */
+    private void moveUp(List<Config.Entry> list, int index) {
+        if (index == 0) return;
+        int a = config.packs.indexOf(list.get(index));
+        int b = config.packs.indexOf(list.get(index - 1));
+        java.util.Collections.swap(config.packs, a, b);
+    }
+
+    private void apply(List<String> chosen) {
+        PackRepository repo = minecraft.getResourcePackRepository();
+        repo.reload();
+        List<String> selected = new ArrayList<>(repo.getSelectedIds());
+        selected.removeAll(config.applied);
+        selected.removeAll(chosen);
+        List<String> available = chosen.stream().filter(repo::isAvailable).toList();
+        selected.addAll(available);
+        config.applied = new ArrayList<>(available);
+        config.save();
+        status = available.size() == chosen.size() ? "Применено паков: " + available.size() : "Часть файлов не найдена";
+        repo.setSelected(selected);
+        minecraft.options.updateResourcePacks(repo);
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        Path dir = minecraft.getResourcePackDirectory();
+        int target = category;
+        status = "Импорт…";
+        CompletableFuture.supplyAsync(() -> files.stream().map(f -> copy(f, dir)).filter(n -> n != null).toList(), Util.ioPool())
+                .thenAcceptAsync(names -> {
+                    for (String name : names) {
+                        config.packs.removeIf(e -> e.file.equals(name));
+                        config.packs.add(new Config.Entry(name, target));
+                    }
+                    config.save();
+                    status = "Добавлено: " + names.size() + " из " + files.size();
+                }, minecraft);
+    }
+
+    /** Returns the file name, or null if this is not a resource pack ZIP or the copy failed. */
+    private static String copy(Path source, Path dir) {
+        String name = source.getFileName().toString();
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".zip")) return null;
+        try (ZipFile zip = new ZipFile(source.toFile())) {
+            if (zip.getEntry("pack.mcmeta") == null) return null;
+            Path target = dir.resolve(name);
+            if (!Files.exists(target)) Files.copy(source, target);
+            return name;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        int max = Math.max(0, shown().size() - visibleRows());
+        scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, max);
+        return true;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
