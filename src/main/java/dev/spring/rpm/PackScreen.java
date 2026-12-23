@@ -81,7 +81,8 @@ public class PackScreen extends Screen {
         }
         if (list.isEmpty()) g.text(font, "Здесь пока пусто", listLeft() + 5, top() + 10, t.text(), false);
 
-        g.text(font, font.plainSubstrByWidth(status, right() - listLeft() - 8), listLeft(), bottom() - 40, t.text(), false);
+        g.text(font, font.plainSubstrByWidth(status, right() - listLeft() - 96), listLeft(), bottom() - 38, t.text(), false);
+        box(g, right() - 84, bottom() - 40, right() - 4, t.item(), "Найти паки");
         int y = bottom() - 24;
         box(g, listLeft(), y, listLeft() + 90, t.accent(), "Применить");
         box(g, listLeft() + 94, y, listLeft() + 174, t.item(), "Сбросить");
@@ -115,6 +116,10 @@ public class PackScreen extends Screen {
                 e.selected = !e.selected;
             }
             config.save();
+            return true;
+        }
+        if (in(x, y, right() - 84, bottom() - 40, right() - 4, 12)) {
+            scan();
             return true;
         }
         int by = bottom() - 24;
@@ -153,6 +158,38 @@ public class PackScreen extends Screen {
         status = available.size() == chosen.size() ? "Применено паков: " + available.size() : "Часть файлов не найдена";
         repo.setSelected(selected);
         minecraft.options.updateResourcePacks(repo);
+    }
+
+    /** Adds packs from the resourcepacks folder that are not in the library yet to the open category. */
+    private void scan() {
+        int added = 0;
+        int skipped = 0;
+        try (var files = Files.list(minecraft.getResourcePackDirectory())) {
+            for (Path file : files.sorted().toList()) {
+                String name = file.getFileName().toString();
+                if (config.packs.stream().anyMatch(e -> e.file.equals(name))) continue;
+                if (isPack(file)) {
+                    config.packs.add(new Config.Entry(name, category));
+                    added++;
+                } else {
+                    skipped++;
+                }
+            }
+            config.save();
+            status = "Найдено новых: " + added + ", не паки: " + skipped;
+        } catch (IOException e) {
+            status = "Не удалось открыть resourcepacks";
+        }
+    }
+
+    private static boolean isPack(Path file) {
+        if (Files.isDirectory(file)) return Files.exists(file.resolve("pack.mcmeta"));
+        if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) return false;
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            return zip.getEntry("pack.mcmeta") != null;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     @Override
