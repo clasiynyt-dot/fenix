@@ -32,6 +32,7 @@ public class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public int theme = 0;
+    public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;
     public int crossX;
