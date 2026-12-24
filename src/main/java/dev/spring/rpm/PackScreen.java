@@ -53,6 +53,14 @@ public class PackScreen extends Screen {
     private int mouseY;
     private int sideScroll;
     private Config.Entry focus;
+    /** Tab inside the open category; empty means "all". */
+    private String tab = "";
+    private boolean picking;
+    private static final String[] TOTEM_TABS = {"Все", "Крушитель", "Каратель", "Раздор", "Тиран", "Ярость",
+            "Вихрь", "Мрак", "Демон", "Обычный тотем"};
+    private static final String[] ITEM_TABS = {"Все", "Чарки", "Гэплы", "Морковь", "Хорус", "Трапки",
+            "Трезубец", "Перлы", "Опыт"};
+    private static final String[] NO_TABS = {};
     private long notifiedAt;
     private String notice = "";
     private final ItemStack customIcon = new ItemStack(Items.NAME_TAG);
@@ -77,9 +85,73 @@ public class PackScreen extends Screen {
     private int mainRight() { return right() - sideWidth() - 8; }
     private int gridLeft() { return left() + 104; }
     private int columns() { return Math.max(1, (mainRight() - gridLeft() - 2) / 56); }
-    private int gridRows() { return Math.max(1, (panelHeight() - 30) / 60); }
+    private int gridRows() { return Math.max(1, (panelHeight() - 22 - tabsHeight()) / 60); }
     private int tileX(int i) { return gridLeft() + i % columns() * 56; }
-    private int tileY(int i) { return top() + 8 + i / columns() * 60; }
+    private int tileY(int i) { return top() + 8 + tabsHeight() + i / columns() * 60; }
+
+    private String[] tabs() {
+        return category == 0 ? TOTEM_TABS : category == 4 ? ITEM_TABS : NO_TABS;
+    }
+
+    /** Tabs wrap onto new lines; returns x, y and width of tab number index. */
+    private int[] tabBox(int index) {
+        String[] tabs = tabs();
+        int x = gridLeft(), y = top() + 6;
+        for (int i = 0; ; i++) {
+            int w = font.width(tabs[i]) + 10;
+            if (x + w > mainRight() - 4) {
+                x = gridLeft();
+                y += 15;
+            }
+            if (i == index) return new int[] {x, y, w};
+            x += w + 3;
+        }
+    }
+
+    private int tabsHeight() {
+        if (tabs().length == 0) return 0;
+        return tabBox(tabs().length - 1)[1] - top() + 13;
+    }
+
+    private void drawPicker(GuiGraphicsExtractor g) {
+        g.fill(0, 0, width, height, 0x90000000);
+        int x = width / 2 - 130, y = height / 2 - 100;
+        Ui.round(g, x - 1, y - 1, x + 261, y + 201, 0x70FFFFFF);
+        Ui.round(g, x, y, x + 260, y + 200, 0xF81C2230);
+        g.text(font, "Выберите тему", x + 12, y + 10, 0xFFFFFFFF, false);
+        g.text(font, "✕", x + 244, y + 10, 0xFFFFFFFF, false);
+        for (int i = 0; i < THEMES.length; i++) {
+            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 50;
+            boolean over = in(mouseX, mouseY, cx, cy, cx + 120, 46);
+            Ui.round(g, cx - 1, cy - 1, cx + 121, cy + 47,
+                    i == theme() ? 0xFF3DD26A : over ? 0xFFFFFFFF : 0x50FFFFFF);
+            // each card is a small preview of the theme itself
+            Ui.gradient(g, cx, cy, cx + 120, cy + 46, THEMES[i].panel() | 0xFF000000, PANEL_BOTTOM[i] | 0xFF000000);
+            Ui.scenery(g, i, cx, cy, cx + 120, cy + 46);
+            Ui.round(g, cx + 4, cy + 16, cx + 12 + font.width(THEMES[i].name()), cy + 30, 0xA0000000);
+            g.text(font, THEMES[i].name(), cx + 8, cy + 19, 0xFFFFFFFF, false);
+        }
+        g.text(font, "Активная: " + THEMES[theme()].name(), x + 12, y + 182, 0xFFFFFFFF, false);
+        g.text(font, "Сбросить тему", x + 248 - font.width("Сбросить тему"), y + 182, 0xFFB8C4D8, false);
+    }
+
+    private void clickPicker(double mx, double my) {
+        int x = width / 2 - 130, y = height / 2 - 100;
+        for (int i = 0; i < THEMES.length; i++) {
+            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 50;
+            if (in(mx, my, cx, cy, cx + 120, 46)) {
+                config.theme = i;
+                config.save();
+                return;
+            }
+        }
+        if (in(mx, my, x + 160, y + 178, x + 252, 16)) {
+            config.theme = 0;
+            config.save();
+        } else if (in(mx, my, x + 236, y + 4, x + 256, 20) || !in(mx, my, x, y, x + 260, 200)) {
+            picking = false;
+        }
+    }
     private int sideTop() { return top() + 24; }
 
     private int sideCount() { return CATEGORIES.length + config.categories.size() + 2; }
@@ -113,12 +185,13 @@ public class PackScreen extends Screen {
         config.categories.remove(index - CATEGORIES.length);
         config.save();
         category = 4;
+        tab = "";
         scroll = 0;
         status = "Категория удалена, паки в «Предметах»";
     }
 
     private List<Config.Entry> shown() {
-        return config.packs.stream().filter(e -> e.category == category).toList();
+        return config.packs.stream().filter(e -> e.category == category && (tab.isEmpty() || tab.equals(e.sub))).toList();
     }
 
     private int theme() {
@@ -160,6 +233,20 @@ public class PackScreen extends Screen {
         Theme t = THEMES[theme()];
         window(g, left(), mainRight());
         window(g, mainRight() + 8, right());
+        if (picking) {
+            drawPicker(g);
+            return;
+        }
+        for (int i = 0; i < tabs().length; i++) {
+            int[] b = tabBox(i);
+            boolean active = i == 0 ? tab.isEmpty() : tab.equals(tabs()[i]);
+            Ui.round(g, b[0] - 1, b[1] - 1, b[0] + b[2] + 1, b[1] + 14, 0x40FFFFFF);
+            Ui.round(g, b[0], b[1], b[0] + b[2], b[1] + 13, active ? t.accent() : t.panel());
+            if (in(mouseX, mouseY, b[0], b[1], b[0] + b[2], 13)) {
+                Ui.round(g, b[0], b[1], b[0] + b[2], b[1] + 13, 0x30FFFFFF);
+            }
+            g.text(font, tabs()[i], b[0] + 5, b[1] + 3, t.text(), false);
+        }
 
         g.text(font, "Мои паки", left() + 8, top() + 9, t.text(), false);
         button(g, left() + 82, top() + 5, left() + 98, 16, t.item(), "◐");
@@ -264,10 +351,28 @@ public class PackScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y();
+        if (picking) {
+            clickPicker(x, y);
+            return true;
+        }
         if (in(x, y, left() + 82, top() + 5, left() + 98, 16)) {
-            config.theme = (theme() + 1) % THEMES.length;
-            config.save();
-            status = "Тема: " + THEMES[theme()].name();
+            picking = true;
+            return true;
+        }
+        for (int i = 0; i < tabs().length; i++) {
+            int[] b = tabBox(i);
+            if (!in(x, y, b[0], b[1], b[0] + b[2], 13)) continue;
+            String name = i == 0 ? "" : tabs()[i];
+            if (moving != null) {
+                moving.category = category;
+                moving.sub = name;
+                moving = null;
+                config.save();
+                status = "Перенесён: " + tabs()[i];
+            }
+            tab = name;
+            scroll = 0;
+            switched = Util.getMillis();
             return true;
         }
         for (int row = 0; row < sideRows() && sideScroll + row < sideCount(); row++) {
@@ -285,11 +390,13 @@ public class PackScreen extends Screen {
             } else {
                 if (moving != null) {
                     moving.category = i;
+                    moving.sub = "";
                     moving = null;
                     config.save();
                     status = "Перенесён: " + categoryName(i);
                 }
                 category = i;
+                tab = "";
                 scroll = 0;
                 switched = Util.getMillis();
             }
@@ -370,7 +477,9 @@ public class PackScreen extends Screen {
                 String name = file.getFileName().toString();
                 if (config.packs.stream().anyMatch(e -> e.file.equals(name))) continue;
                 if (isPack(file)) {
-                    config.packs.add(new Config.Entry(name, category));
+                    Config.Entry entry = new Config.Entry(name, category);
+                    entry.sub = tab;
+                    config.packs.add(entry);
                     added++;
                 } else {
                     skipped++;
@@ -397,12 +506,15 @@ public class PackScreen extends Screen {
     public void onFilesDrop(List<Path> files) {
         Path dir = minecraft.getResourcePackDirectory();
         int target = category;
+        String targetTab = tab;
         status = "Импорт…";
         CompletableFuture.supplyAsync(() -> files.stream().map(f -> copy(f, dir)).filter(n -> n != null).toList(), Util.ioPool())
                 .thenAcceptAsync(names -> {
                     for (String name : names) {
                         config.packs.removeIf(e -> e.file.equals(name));
-                        config.packs.add(new Config.Entry(name, target));
+                        Config.Entry entry = new Config.Entry(name, target);
+                        entry.sub = targetTab;
+                        config.packs.add(entry);
                     }
                     config.save();
                     status = "Добавлено: " + names.size() + " из " + files.size();

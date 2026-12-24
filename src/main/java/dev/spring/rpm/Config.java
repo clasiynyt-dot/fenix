@@ -17,6 +17,7 @@ public class Config {
         public String file;
         public int category;
         public boolean selected;
+        public String sub = "";
 
         Entry(String file, int category) {
             this.file = file;
