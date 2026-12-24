@@ -21,9 +21,9 @@ public class PackScreen extends Screen {
     private static final String[] CATEGORIES = {"Талисманы", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
             "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky", "Оптимизация"};
 
-    private record Theme(String name, int panel, int item, int accent, int text) {}
+    record Theme(String name, int panel, int item, int accent, int text) {}
 
-    private static final Theme[] THEMES = {
+    static final Theme[] THEMES = {
             new Theme("Прозрачная", 0x90101018, 0x40FFFFFF, 0xFF7FD4FF, 0xFFFFFFFF),
             new Theme("Зимняя", 0xE0DCEBF7, 0xFFFFFFFF, 0xFF3C8DDE, 0xFF12324F),
             new Theme("Летняя", 0xE0FFF1C9, 0xFFFFFBEA, 0xFFFF8A00, 0xFF4A2B00),
@@ -33,6 +33,11 @@ public class PackScreen extends Screen {
     private final Config config;
     private int category;
     private int scroll;
+    private final long opened = Util.getMillis();
+    private long switched = opened;
+    private long closing;
+    private int mouseX;
+    private int mouseY;
     private String status = "Перетащите ZIP в окно игры";
 
     public PackScreen(Config config) {
@@ -42,7 +47,10 @@ public class PackScreen extends Screen {
 
     private int left() { return Math.max(4, width / 2 - 200); }
     private int right() { return Math.min(width - 4, width / 2 + 200); }
-    private int top() { return Math.max(4, height / 2 - 118); }
+    private int top() {
+        float shown = closing == 0 ? Ui.ease(opened, 220) : 1 - Ui.ease(closing, 160);
+        return Math.max(4, height / 2 - 118) + Math.round((1 - shown) * height);
+    }
     private int bottom() { return top() + 232; }
     private int listLeft() { return left() + 90; }
     private int visibleRows() { return 9; }
@@ -52,7 +60,8 @@ public class PackScreen extends Screen {
     }
 
     private void box(GuiGraphicsExtractor g, int x1, int y1, int x2, int color, String label) {
-        g.fill(x1, y1, x2, y1 + 12, color);
+        Ui.round(g, x1, y1, x2, y1 + 12, color);
+        if (in(mouseX, mouseY, x1, y1, x2, 12)) Ui.round(g, x1, y1, x2, y1 + 12, 0x30FFFFFF);
         g.text(font, font.plainSubstrByWidth(label, x2 - x1 - 6), x1 + 3, y1 + 2, THEMES[theme()].text(), false);
     }
 
@@ -63,8 +72,16 @@ public class PackScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
+        this.mouseX = mouseX;
+        this.mouseY = mouseY;
+        if (closing != 0 && Ui.ease(closing, 160) >= 1) {
+            minecraft.gui.setScreen(null);
+            return;
+        }
         Theme t = THEMES[theme()];
-        g.fill(left(), top(), right(), bottom(), t.panel());
+        Ui.round(g, left() + 3, top() + 4, right() + 3, bottom() + 4, 0x50000000);
+        Ui.round(g, left(), top(), right(), bottom(), t.panel());
+        Ui.decor(g, theme(), left(), top(), right(), bottom());
 
         for (int i = 0; i < CATEGORIES.length; i++) {
             int y = top() + 4 + i * 13;
@@ -77,7 +94,12 @@ public class PackScreen extends Screen {
         for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {
             Config.Entry e = list.get(row + scroll);
             int y = top() + 4 + row * 20;
-            g.fill(listLeft(), y, right() - 4, y + 18, e.selected ? t.accent() : t.item());
+            // cards slide in one after another
+            int slide = Math.round((1 - Ui.ease(switched + row * 35L, 200)) * 24);
+            Ui.round(g, listLeft() + slide, y, right() - 4, y + 18, e.selected ? t.accent() : t.item());
+            if (in(mouseX, mouseY, listLeft(), y, right() - 4, 18)) {
+                Ui.round(g, listLeft() + slide, y, right() - 4, y + 18, 0x25FFFFFF);
+            }
             Previews.Preview p = Previews.get(e.file);
             if (p.icon() != null) {
                 g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), listLeft() + 1, y + 1, 0, 0, 16, 16, 16, 16);
@@ -110,6 +132,7 @@ public class PackScreen extends Screen {
             if (in(x, y, left() + 4, top() + 4 + i * 13, left() + 84, 12)) {
                 category = i;
                 scroll = 0;
+                switched = Util.getMillis();
                 return true;
             }
         }
@@ -241,6 +264,11 @@ public class PackScreen extends Screen {
         int max = Math.max(0, shown().size() - visibleRows());
         scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, max);
         return true;
+    }
+
+    @Override
+    public void onClose() {
+        if (closing == 0) closing = Util.getMillis();
     }
 
     @Override

@@ -45,21 +45,26 @@ public class CrosshairScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
-        g.fill(left() - 4, top() - 4, left() + 312, top() + 230, 0xD0101018);
+        int theme = Math.floorMod(config.theme, PackScreen.THEMES.length);
+        PackScreen.Theme t = PackScreen.THEMES[theme];
+        Ui.round(g, left() - 4, top() - 4, left() + 312, top() + 230, t.panel());
+        Ui.decor(g, theme, left() - 4, top() - 4, left() + 312, top() + 230);
         for (int i = 0; i < PER_PAGE && page * PER_PAGE + i < files.size(); i++) {
             String name = files.get(page * PER_PAGE + i);
             int x = cardX(i), y = cardY(i);
-            g.fill(x, y, x + 74, y + 44, name.equals(selected) ? 0xFF35D05A : 0x40FFFFFF);
-            g.fill(x + 2, y + 2, x + 72, y + 42, 0xFF26262E);
+            Ui.round(g, x, y, x + 74, y + 44, name.equals(selected) ? 0xFF35D05A : t.item());
+            Ui.round(g, x + 2, y + 2, x + 72, y + 42, 0xFF26262E);
             Crosshairs.draw(g, name, x + 37, y + 17, 26);
             g.text(font, font.plainSubstrByWidth(name, 68), x + 3, y + 32, 0xFFFFFFFF, false);
         }
-        g.text(font, font.plainSubstrByWidth(status, 308), left(), top() + 148, 0xFFFFFFFF, false);
+        g.text(font, font.plainSubstrByWidth(status, 308), left(), top() + 148, t.text(), false);
         g.text(font, "Размер " + config.crossSize + ", смещение " + config.crossX + " / " + config.crossY,
-                left(), top() + 159, 0xFFAAAAAA, false);
+                left(), top() + 159, t.text(), false);
         for (int i = 0; i < BUTTONS.length; i++) {
-            g.fill(buttonX(i), buttonY(i), buttonX(i) + 74, buttonY(i) + 12, 0x60FFFFFF);
-            g.text(font, BUTTONS[i], buttonX(i) + 4, buttonY(i) + 2, 0xFFFFFFFF, false);
+            boolean over = mouseX >= buttonX(i) && mouseX < buttonX(i) + 74
+                    && mouseY >= buttonY(i) && mouseY < buttonY(i) + 12;
+            Ui.round(g, buttonX(i), buttonY(i), buttonX(i) + 74, buttonY(i) + 12, over ? t.accent() : t.item());
+            g.text(font, BUTTONS[i], buttonX(i) + 4, buttonY(i) + 2, t.text(), false);
         }
     }
 
