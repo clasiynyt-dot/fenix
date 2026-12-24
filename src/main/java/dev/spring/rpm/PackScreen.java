@@ -70,6 +70,8 @@ public class PackScreen extends Screen {
             box(g, left() + 4, y, left() + 84, i == category ? t.accent() : t.item(), CATEGORIES[i]);
         }
 
+        box(g, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 84, t.item(), "Прицелы");
+
         List<Config.Entry> list = shown();
         for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {
             Config.Entry e = list.get(row + scroll);
@@ -102,6 +104,10 @@ public class PackScreen extends Screen {
                 scroll = 0;
                 return true;
             }
+        }
+        if (in(x, y, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 84, 12)) {
+            minecraft.gui.setScreen(new CrosshairScreen(config, this));
+            return true;
         }
         List<Config.Entry> list = shown();
         for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {

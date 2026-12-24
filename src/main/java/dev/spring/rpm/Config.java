@@ -32,6 +32,10 @@ public class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public int theme = 0;
+    public String crosshair = "";
+    public int crossSize = 15;
+    public int crossX;
+    public int crossY;
     public List<Entry> packs = new ArrayList<>();
     /** Pack ids this mod has enabled, so reset never touches other packs. */
     public List<String> applied = new ArrayList<>();
