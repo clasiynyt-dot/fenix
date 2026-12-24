@@ -32,9 +32,10 @@ public class PackScreen extends Screen {
             new Theme("Зимняя", 0xF01B3A66, 0x40DDF0FF, 0xFF3D9FDB, 0xFFFFFFFF),
             new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
             new Theme("Весенняя", 0xF0CFEFD9, 0xB0FFFFFF, 0xFFE0588F, 0xFF24401F),
-            new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB)};
+            new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB),
+            new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC)};
     /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xB0141922, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C};
+    static final int[] PANEL_BOTTOM = {0xB0141922, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C, 0xF0451C12};
 
     private final Config config;
     private int category;
