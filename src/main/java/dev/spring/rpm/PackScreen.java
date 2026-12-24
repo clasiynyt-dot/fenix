@@ -2,6 +2,7 @@ package dev.spring.rpm;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -45,15 +46,23 @@ public class PackScreen extends Screen {
         this.config = config;
     }
 
-    private int left() { return Math.max(4, width / 2 - 200); }
-    private int right() { return Math.min(width - 4, width / 2 + 200); }
+    private int panelWidth() { return Math.min(width - 8, 540); }
+    private int panelHeight() { return Math.min(height - 8, 280); }
+    private int left() { return (width - panelWidth()) / 2; }
+    private int right() { return left() + panelWidth(); }
     private int top() {
         float shown = closing == 0 ? Ui.ease(opened, 220) : 1 - Ui.ease(closing, 160);
-        return Math.max(4, height / 2 - 118) + Math.round((1 - shown) * height);
+        return (height - panelHeight()) / 2 + Math.round((1 - shown) * height);
     }
-    private int bottom() { return top() + 232; }
+    private int bottom() { return top() + panelHeight(); }
     private int listLeft() { return left() + 90; }
-    private int visibleRows() { return 9; }
+    /** The player model is left out when the window is too narrow for it. */
+    private int modelWidth() { return panelWidth() >= 440 ? 100 : 0; }
+    private int listRight() { return right() - 4 - modelWidth(); }
+    private int cardWidth() { return (listRight() - listLeft() - 4) / 2; }
+    private int cardX(int i) { return listLeft() + i % 2 * (cardWidth() + 4); }
+    private int cardY(int i) { return top() + 4 + i / 2 * 42; }
+    private int cardsPerPage() { return Math.max(1, (panelHeight() - 48) / 42) * 2; }
 
     private List<Config.Entry> shown() {
         return config.packs.stream().filter(e -> e.category == category).toList();
@@ -91,27 +100,33 @@ public class PackScreen extends Screen {
         box(g, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 84, t.item(), "Прицелы");
 
         List<Config.Entry> list = shown();
-        for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {
-            Config.Entry e = list.get(row + scroll);
-            int y = top() + 4 + row * 20;
-            // cards slide in one after another
-            int slide = Math.round((1 - Ui.ease(switched + row * 35L, 200)) * 24);
-            Ui.round(g, listLeft() + slide, y, right() - 4, y + 18, e.selected ? t.accent() : t.item());
-            if (in(mouseX, mouseY, listLeft(), y, right() - 4, 18)) {
-                Ui.round(g, listLeft() + slide, y, right() - 4, y + 18, 0x25FFFFFF);
-            }
+        for (int i = 0; i < cardsPerPage() && scroll * 2 + i < list.size(); i++) {
+            Config.Entry e = list.get(scroll * 2 + i);
+            // cards rise into place one after another
+            int rise = Math.round((1 - Ui.ease(switched + i * 30L, 220)) * 12);
+            int x = cardX(i), y = cardY(i) + rise, w = cardWidth();
+            Ui.round(g, x, y, x + w, y + 38, e.selected ? t.accent() : t.item());
+            if (in(mouseX, mouseY, x, cardY(i), x + w, 38)) Ui.round(g, x, y, x + w, y + 38, 0x25FFFFFF);
             Previews.Preview p = Previews.get(e.file);
+            Ui.round(g, x + 3, y + 3, x + 35, y + 35, 0x40000000);
             if (p.icon() != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), listLeft() + 1, y + 1, 0, 0, 16, 16, 16, 16);
+                g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x + 3, y + 3, 0, 0, 32, 32, 32, 32);
             }
-            int textWidth = right() - listLeft() - 62;
-            g.text(font, font.plainSubstrByWidth(e.file, textWidth), listLeft() + 21, y + 1, t.text(), false);
-            g.text(font, font.plainSubstrByWidth(p.description(), textWidth), listLeft() + 21, y + 10,
+            g.text(font, font.plainSubstrByWidth(e.file, w - 42), x + 39, y + 4, t.text(), false);
+            g.text(font, font.plainSubstrByWidth(p.description(), w - 42), x + 39, y + 15,
                     t.text() & 0xB0FFFFFF, false);
-            g.text(font, "▲", right() - 34, y + 5, t.text(), false);
-            g.text(font, "✕", right() - 16, y + 5, t.text(), false);
+            g.text(font, "▲", x + w - 30, y + 27, t.text(), false);
+            g.text(font, "✕", x + w - 14, y + 27, t.text(), false);
         }
         if (list.isEmpty()) g.text(font, "Здесь пока пусто", listLeft() + 5, top() + 10, t.text(), false);
+
+        if (modelWidth() > 0 && minecraft.player != null) {
+            int x1 = listRight() + 4, x2 = right() - 4;
+            Ui.round(g, x1, top() + 4, x2, bottom() - 44, t.item());
+            // the model turns its head and body towards the cursor
+            InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, top() + 8, x2, bottom() - 48,
+                    Math.min(70, (panelHeight() - 60) / 3), 0.0625F, mouseX, mouseY, minecraft.player);
+        }
 
         g.text(font, font.plainSubstrByWidth(status, right() - listLeft() - 96), listLeft(), bottom() - 38, t.text(), false);
         box(g, right() - 84, bottom() - 40, right() - 4, t.item(), "Найти паки");
@@ -141,14 +156,16 @@ public class PackScreen extends Screen {
             return true;
         }
         List<Config.Entry> list = shown();
-        for (int row = 0; row < visibleRows() && row + scroll < list.size(); row++) {
-            if (!in(x, y, listLeft(), top() + 4 + row * 20, right() - 4, 18)) continue;
-            Config.Entry e = list.get(row + scroll);
-            if (x >= right() - 20) {
+        for (int i = 0; i < cardsPerPage() && scroll * 2 + i < list.size(); i++) {
+            int cx = cardX(i), cy = cardY(i), w = cardWidth();
+            if (!in(x, y, cx, cy, cx + w, 38)) continue;
+            Config.Entry e = list.get(scroll * 2 + i);
+            boolean controls = y >= cy + 24;
+            if (controls && x >= cx + w - 18) {
                 config.packs.remove(e);
                 status = "Убран из библиотеки. Файл сохранён";
-            } else if (x >= right() - 38) {
-                moveUp(list, row + scroll);
+            } else if (controls && x >= cx + w - 36) {
+                moveUp(list, scroll * 2 + i);
             } else {
                 e.selected = !e.selected;
             }
@@ -261,7 +278,7 @@ public class PackScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        int max = Math.max(0, shown().size() - visibleRows());
+        int max = Math.max(0, (shown().size() + 1) / 2 - cardsPerPage() / 2);
         scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, max);
         return true;
     }

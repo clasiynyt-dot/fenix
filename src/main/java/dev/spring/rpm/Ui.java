@@ -26,13 +26,13 @@ final class Ui {
     static void decor(GuiGraphicsExtractor g, int theme, int x1, int y1, int x2, int y2) {
         if (theme == 0) return;
         int width = x2 - x1 - 8;
-        int height = y2 - y1 - 8;
+        int height = y2 - y1 - 12;
         long time = Util.getMillis() / 45;
-        for (int i = 0; i < 18; i++) {
+        for (int i = 0; i < 26; i++) {
             int fall = (int) ((time / (1 + i % 3) + i * 53) % height);
             int y = theme == 2 ? y2 - 4 - fall : y1 + 4 + fall;
             int sway = (int) (Math.sin((time + i * 31) / 14.0) * 4);
-            int x = x1 + 4 + Math.floorMod(i * 71 + sway, width);
+            int x = x1 + 4 + Math.floorMod(i * 71 + sway, width - 4);
             int color = switch (theme) {
                 case 1 -> 0xB07FB8EA;
                 case 2 -> 0x90FFB300;
@@ -40,11 +40,14 @@ final class Ui {
                 default -> i % 2 == 0 ? 0x90D9641E : 0x90E8B03D;
             };
             if (theme == 1) {
-                g.fill(x - 1, y, x + 2, y + 1, color);
-                g.fill(x, y - 1, x + 1, y + 2, color);
+                g.fill(x - 3, y, x + 4, y + 1, color);
+                g.fill(x, y - 3, x + 1, y + 4, color);
+                g.fill(x - 1, y - 1, x + 2, y + 2, color);
             } else {
-                g.fill(x, y, x + 3, y + 2, color);
-                g.fill(x + 1, y + 2, x + 2, y + 3, color);
+                g.fill(x + 1, y, x + 4, y + 1, color);
+                g.fill(x, y + 1, x + 5, y + 3, color);
+                g.fill(x + 1, y + 3, x + 4, y + 4, color);
+                g.fill(x + 2, y + 4, x + 3, y + 6, color);
             }
         }
     }
