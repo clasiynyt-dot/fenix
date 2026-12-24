@@ -5,14 +5,15 @@ import net.minecraft.util.Util;
 
 /** Drawing helpers shared by both screens. Nothing here allocates per frame. */
 final class Ui {
-    private static final int[] CORNER = {3, 1, 1};
+    private static final int[] CORNER = {5, 3, 2, 1, 1};
 
     static void round(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
-        for (int i = 0; i < CORNER.length; i++) {
+        int corner = Math.min(CORNER.length, (y2 - y1) / 2);
+        for (int i = 0; i < corner; i++) {
             g.fill(x1 + CORNER[i], y1 + i, x2 - CORNER[i], y1 + i + 1, color);
             g.fill(x1 + CORNER[i], y2 - i - 1, x2 - CORNER[i], y2 - i, color);
         }
-        g.fill(x1, y1 + CORNER.length, x2, y2 - CORNER.length, color);
+        g.fill(x1, y1 + corner, x2, y2 - corner, color);
     }
 
     /** 0 to 1 with a soft stop, starting at the given time. */
@@ -25,10 +26,13 @@ final class Ui {
     /** Gradient background of a window with the same rounded corners as round(). */
     static void gradient(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int top, int bottom) {
         int height = y2 - y1;
-        for (int row = 0; row < height; row++) {
+        // rounded edges row by row, the middle in bands of four: a third of the draw calls
+        for (int row = 0; row < height; ) {
             int edge = Math.min(row, height - 1 - row);
             int inset = edge < CORNER.length ? CORNER[edge] : 0;
-            g.fill(x1 + inset, y1 + row, x2 - inset, y1 + row + 1, mix(top, bottom, row / (float) height));
+            int step = edge < CORNER.length ? 1 : Math.max(1, Math.min(4, height - CORNER.length - row));
+            g.fill(x1 + inset, y1 + row, x2 - inset, y1 + row + step, mix(top, bottom, row / (float) height));
+            row += step;
         }
     }
 

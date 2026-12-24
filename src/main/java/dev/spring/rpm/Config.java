@@ -32,6 +32,8 @@ public class Config {
     private static final Logger LOG = LoggerFactory.getLogger("rpm");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    /** Grows on every save so screens know when to rebuild their lists. */
+    transient int version;
     public int theme = 0;
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
@@ -64,6 +66,7 @@ public class Config {
     }
 
     void save() {
+        version++;
         try {
             Files.writeString(path(), GSON.toJson(this));
         } catch (IOException e) {

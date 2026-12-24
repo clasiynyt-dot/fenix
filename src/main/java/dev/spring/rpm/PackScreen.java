@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -94,24 +96,32 @@ public class PackScreen extends Screen {
         return category == 0 ? TOTEM_TABS : category == 4 ? ITEM_TABS : NO_TABS;
     }
 
-    /** Tabs wrap onto new lines; returns x, y and width of tab number index. */
+    private String[] laidOut;
+    private int[][] layout;
+
+    /** Tabs wrap onto new lines; returns x, y (relative to the window) and width of one tab. */
     private int[] tabBox(int index) {
         String[] tabs = tabs();
-        int x = gridLeft(), y = top() + 6;
-        for (int i = 0; ; i++) {
-            int w = font.width(tabs[i]) + 10;
-            if (x + w > mainRight() - 4) {
-                x = gridLeft();
-                y += 15;
+        if (laidOut != tabs) {
+            laidOut = tabs;
+            layout = new int[tabs.length][];
+            int x = 0, y = 6;
+            for (int i = 0; i < tabs.length; i++) {
+                int w = font.width(tabs[i]) + 10;
+                if (x + w > mainRight() - gridLeft() - 4) {
+                    x = 0;
+                    y += 15;
+                }
+                layout[i] = new int[] {x, y, w};
+                x += w + 3;
             }
-            if (i == index) return new int[] {x, y, w};
-            x += w + 3;
         }
+        return layout[index];
     }
 
     private int tabsHeight() {
         if (tabs().length == 0) return 0;
-        return tabBox(tabs().length - 1)[1] - top() + 13;
+        return tabBox(tabs().length - 1)[1] + 13;
     }
 
     private void drawPicker(GuiGraphicsExtractor g) {
@@ -191,8 +201,37 @@ public class PackScreen extends Screen {
         status = "Категория удалена, паки в «Предметах»";
     }
 
+    private List<Config.Entry> shownCache = List.of();
+    private int shownSelected;
+    private int selectedTotal;
+    private int cacheVersion = -1;
+    private int cacheCategory;
+    private String cacheTab = "";
+
     private List<Config.Entry> shown() {
-        return config.packs.stream().filter(e -> e.category == category && (tab.isEmpty() || tab.equals(e.sub))).toList();
+        if (cacheVersion != config.version || cacheCategory != category || !cacheTab.equals(tab)) {
+            cacheVersion = config.version;
+            cacheCategory = category;
+            cacheTab = tab;
+            shownCache = config.packs.stream()
+                    .filter(e -> e.category == category && (tab.isEmpty() || tab.equals(e.sub))).toList();
+            shownSelected = (int) shownCache.stream().filter(e -> e.selected).count();
+            selectedTotal = (int) config.packs.stream().filter(e -> e.selected).count();
+        }
+        return shownCache;
+    }
+
+    /** Trimmed text is measured once per width, not every frame. */
+    private final Map<Integer, Map<String, String>> trimmed = new HashMap<>();
+
+    private String fit(String text, int max) {
+        Map<String, String> byText = trimmed.computeIfAbsent(max, k -> new HashMap<>());
+        String result = byText.get(text);
+        if (result == null) {
+            result = font.plainSubstrByWidth(text, max);
+            byText.put(text, result);
+        }
+        return result;
     }
 
     private int theme() {
@@ -204,7 +243,7 @@ public class PackScreen extends Screen {
     }
 
     private void centered(GuiGraphicsExtractor g, String text, int cx, int y, int max, int color) {
-        String cut = font.plainSubstrByWidth(text, max);
+        String cut = fit(text, max);
         g.text(font, cut, cx - font.width(cut) / 2, y, color, false);
     }
 
@@ -224,6 +263,7 @@ public class PackScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        shown();
         super.extractRenderState(g, mouseX, mouseY, delta);
         this.mouseX = mouseX;
         this.mouseY = mouseY;
@@ -239,14 +279,13 @@ public class PackScreen extends Screen {
             return;
         }
         for (int i = 0; i < tabs().length; i++) {
-            int[] b = tabBox(i);
+            int[] r = tabBox(i);
+            int bx = gridLeft() + r[0], by = top() + r[1], bw = r[2];
             boolean active = i == 0 ? tab.isEmpty() : tab.equals(tabs()[i]);
-            Ui.round(g, b[0] - 1, b[1] - 1, b[0] + b[2] + 1, b[1] + 14, 0x40FFFFFF);
-            Ui.round(g, b[0], b[1], b[0] + b[2], b[1] + 13, active ? t.accent() : t.panel());
-            if (in(mouseX, mouseY, b[0], b[1], b[0] + b[2], 13)) {
-                Ui.round(g, b[0], b[1], b[0] + b[2], b[1] + 13, 0x30FFFFFF);
-            }
-            g.text(font, tabs()[i], b[0] + 5, b[1] + 3, t.text(), false);
+            Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFF7CFF9A : 0x40FFFFFF);
+            Ui.round(g, bx, by, bx + bw, by + 13, active ? t.accent() : t.panel());
+            if (in(mouseX, mouseY, bx, by, bx + bw, 13)) Ui.round(g, bx, by, bx + bw, by + 13, 0x30FFFFFF);
+            g.text(font, tabs()[i], bx + 5, by + 3, t.text(), false);
         }
 
         g.text(font, "Мои паки", left() + 8, top() + 9, t.text(), false);
@@ -260,7 +299,7 @@ public class PackScreen extends Screen {
             else if (in(mouseX, mouseY, left() + 4, y, left() + 98, 12)) {
                 Ui.round(g, left() + 4, y, left() + 98, y + 12, t.item());
             }
-            g.text(font, font.plainSubstrByWidth(sideLabel(i), 70), left() + 20, y + 2, t.text(), false);
+            g.text(font, fit(sideLabel(i), 70), left() + 20, y + 2, t.text(), false);
             if (isCustom(i)) g.text(font, "✕", left() + 90, y + 2, t.text(), false);
             ItemStack icon = sideIcon(i);
             if (icon == null) continue;
@@ -273,13 +312,13 @@ public class PackScreen extends Screen {
 
         List<Config.Entry> list = shown();
         int page = columns() * gridRows();
-        // one extra tile after the last pack is the "add" tile
-        for (int i = 0; i < page && scroll * columns() + i <= list.size(); i++) {
+        // tile 0 is the vanilla look, then the packs, then the "add" tile
+        for (int i = 0; i < page && scroll * columns() + i <= list.size() + 1; i++) {
             int index = scroll * columns() + i;
             int rise = Math.round((1 - Ui.ease(switched + i * 20L, 220)) * 10);
             int x = tileX(i), y = tileY(i) + rise;
             boolean over = in(mouseX, mouseY, x, tileY(i), x + 52, 56);
-            if (index == list.size()) {
+            if (index == list.size() + 1) {
                 for (int d = 4; d < 48; d += 8) {
                     g.fill(x + d, y, x + d + 4, y + 1, t.text());
                     g.fill(x + d, y + 55, x + d + 4, y + 56, t.text());
@@ -290,23 +329,44 @@ public class PackScreen extends Screen {
                 centered(g, "+ Свой", x + 26, y + 24, 48, t.text());
                 continue;
             }
-            Config.Entry e = list.get(index);
-            Ui.round(g, x - 1, y - 1, x + 53, y + 57, e.selected ? t.accent() : 0x50FFFFFF);
-            Ui.round(g, x, y, x + 52, y + 56, e.selected ? t.panel() : t.item());
-            if (e.selected) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x70FFFFFF);
+            Config.Entry e = index == 0 ? null : list.get(index - 1);
+            boolean active = e == null ? shownSelected == 0 : e.selected;
+            Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFF7CFF9A : 0x50FFFFFF);
+            Ui.round(g, x, y, x + 52, y + 56, active ? t.panel() : t.item());
+            if (active) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x90FFFFFF);
             if (over) Ui.round(g, x, y, x + 52, y + 56, 0x25FFFFFF);
-            Previews.Preview p = Previews.get(e.file);
-            if (p.icon() != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x + 10, y + 8, 0, 0, 32, 32, 32, 32);
+            if (e == null) {
+                ItemStack icon = category < CATEGORIES.length ? icons[category] : customIcon;
+                g.pose().pushMatrix();
+                g.pose().translate(x + 10, y + 8);
+                g.pose().scale(2f, 2f);
+                g.item(icon, 0, 0);
+                g.pose().popMatrix();
+                centered(g, "Стандарт", x + 26, y + 45, 50, t.text());
             } else {
-                centered(g, "?", x + 26, y + 20, 48, t.text());
+                Previews.Preview p = Previews.get(e.file);
+                if (p.icon() != null) {
+                    g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x + 10, y + 8, 0, 0, 32, 32, 32, 32);
+                } else {
+                    centered(g, "?", x + 26, y + 20, 48, t.text());
+                }
+                centered(g, title(e), x + 26, y + 45, 48, t.text());
             }
-            centered(g, title(e), x + 26, y + 45, 48, t.text());
-            if (over) {
-                g.text(font, "⇄", x + 3, y + 2, t.text(), false);
-                g.text(font, "◀", x + 23, y + 2, t.text(), false);
-                g.text(font, "✕", x + 43, y + 2, t.text(), false);
+            if (active) g.text(font, "✔", x + 43, y + 2, 0xFFFFFFFF, false);
+            if (over && e != null) {
+                Ui.round(g, x, y, x + 52, y + 12, 0xC0000000);
+                g.text(font, "⇄", x + 3, y + 2, 0xFFFFFFFF, false);
+                g.text(font, "◀", x + 23, y + 2, 0xFFFFFFFF, false);
+                g.text(font, "✕", x + 43, y + 2, 0xFFFFFFFF, false);
             }
+        }
+        int rows = (list.size() + 2 + columns() - 1) / columns();
+        if (rows > gridRows()) {
+            int y1 = tileY(0), track = gridRows() * 60 - 4;
+            int thumb = Math.max(12, track * gridRows() / rows);
+            int y = y1 + (track - thumb) * Math.min(scroll, rows - gridRows()) / (rows - gridRows());
+            g.fill(mainRight() - 4, y1, mainRight() - 2, y1 + track, 0x30FFFFFF);
+            g.fill(mainRight() - 4, y, mainRight() - 2, y + thumb, 0xD0FFFFFF);
         }
         g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
@@ -328,7 +388,7 @@ public class PackScreen extends Screen {
     /** Right window: the player, the pack clicked last and the two main buttons. */
     private void preview(GuiGraphicsExtractor g, Theme t) {
         int x1 = mainRight() + 14, x2 = right() - 6, cx = (x1 + x2) / 2;
-        g.text(font, "Выбрано: " + config.packs.stream().filter(e -> e.selected).count(), x1, top() + 8, t.text(), false);
+        g.text(font, "Выбрано: " + selectedTotal, x1, top() + 8, t.text(), false);
         int modelBottom = top() + 20 + (panelHeight() - 20) / 2;
         Ui.round(g, x1, top() + 20, x2, modelBottom, t.item());
         if (minecraft.player != null) {
@@ -350,6 +410,12 @@ public class PackScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        // the window may have been resized
+        laidOut = null;
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y();
         if (picking) {
@@ -361,8 +427,9 @@ public class PackScreen extends Screen {
             return true;
         }
         for (int i = 0; i < tabs().length; i++) {
-            int[] b = tabBox(i);
-            if (!in(x, y, b[0], b[1], b[0] + b[2], 13)) continue;
+            int[] r = tabBox(i);
+            int bx = gridLeft() + r[0];
+            if (!in(x, y, bx, top() + r[1], bx + r[2], 13)) continue;
             String name = i == 0 ? "" : tabs()[i];
             if (moving != null) {
                 moving.category = category;
@@ -405,15 +472,22 @@ public class PackScreen extends Screen {
         }
         List<Config.Entry> list = shown();
         int page = columns() * gridRows();
-        for (int i = 0; i < page && scroll * columns() + i <= list.size(); i++) {
+        for (int i = 0; i < page && scroll * columns() + i <= list.size() + 1; i++) {
             int tx = tileX(i), ty = tileY(i);
             if (!in(x, y, tx, ty, tx + 52, 56)) continue;
             int index = scroll * columns() + i;
-            if (index == list.size()) {
+            if (index == list.size() + 1) {
                 scan();
                 return true;
             }
-            Config.Entry e = list.get(index);
+            if (index == 0) {
+                list.forEach(p -> p.selected = false);
+                focus = null;
+                config.save();
+                status = "Стандартный вид: нажмите «Применить»";
+                return true;
+            }
+            Config.Entry e = list.get(index - 1);
             boolean controls = y < ty + 13;
             if (controls && x >= tx + 38) {
                 config.packs.remove(e);
@@ -424,7 +498,7 @@ public class PackScreen extends Screen {
                 status = "Выберите категорию слева";
                 return true;
             } else if (controls && x >= tx + 18 && x < tx + 34) {
-                moveUp(list, index);
+                moveUp(list, index - 1);
             } else {
                 e.selected = !e.selected;
                 focus = e;
@@ -542,7 +616,7 @@ public class PackScreen extends Screen {
             sideScroll -= (int) Math.signum(dy);
             return true;
         }
-        int max = Math.max(0, (shown().size() + columns()) / columns() - gridRows());
+        int max = Math.max(0, (shown().size() + 2 + columns() - 1) / columns() - gridRows());
         scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, max);
         return true;
     }
