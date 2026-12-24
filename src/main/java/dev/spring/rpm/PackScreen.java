@@ -3,6 +3,7 @@ package dev.spring.rpm;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Util;
@@ -77,7 +78,14 @@ public class PackScreen extends Screen {
             Config.Entry e = list.get(row + scroll);
             int y = top() + 4 + row * 20;
             g.fill(listLeft(), y, right() - 4, y + 18, e.selected ? t.accent() : t.item());
-            g.text(font, font.plainSubstrByWidth(e.file, right() - listLeft() - 50), listLeft() + 5, y + 5, t.text(), false);
+            Previews.Preview p = Previews.get(e.file);
+            if (p.icon() != null) {
+                g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), listLeft() + 1, y + 1, 0, 0, 16, 16, 16, 16);
+            }
+            int textWidth = right() - listLeft() - 62;
+            g.text(font, font.plainSubstrByWidth(e.file, textWidth), listLeft() + 21, y + 1, t.text(), false);
+            g.text(font, font.plainSubstrByWidth(p.description(), textWidth), listLeft() + 21, y + 10,
+                    t.text() & 0xB0FFFFFF, false);
             g.text(font, "▲", right() - 34, y + 5, t.text(), false);
             g.text(font, "✕", right() - 16, y + 5, t.text(), false);
         }

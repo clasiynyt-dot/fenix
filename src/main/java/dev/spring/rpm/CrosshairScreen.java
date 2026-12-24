@@ -21,7 +21,7 @@ public class CrosshairScreen extends Screen {
     private List<String> files = List.of();
     private String selected;
     private int page;
-    private String status = "PNG: перетащите в окно или положите в config/rpm/crosshairs";
+    private String status = "Пусто? Положите PNG в config/rpm/crosshairs";
 
     CrosshairScreen(Config config, Screen parent) {
         super(Component.literal("Прицелы"));
