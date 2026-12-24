@@ -29,10 +29,12 @@ public class PackScreen extends Screen {
 
     static final Theme[] THEMES = {
             new Theme("Прозрачная", 0xB0202630, 0x30FFFFFF, 0xFF45A553, 0xFFFFFFFF),
-            new Theme("Зимняя", 0xE0DCEBF7, 0xFFFFFFFF, 0xFF3C8DDE, 0xFF12324F),
-            new Theme("Летняя", 0xE0FFF1C9, 0xFFFFFBEA, 0xFFFF8A00, 0xFF4A2B00),
-            new Theme("Весенняя", 0xE0E6F6DF, 0xFFFFF0F5, 0xFFE66A9C, 0xFF24401F),
-            new Theme("Осенняя", 0xE03A2416, 0xFF5A3820, 0xFFE8A33D, 0xFFFFE9C7)};
+            new Theme("Зимняя", 0xF01B3A66, 0x40DDF0FF, 0xFF3D9FDB, 0xFFFFFFFF),
+            new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
+            new Theme("Весенняя", 0xF0CFEFD9, 0xB0FFFFFF, 0xFFE0588F, 0xFF24401F),
+            new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB)};
+    /** Second gradient colour of each theme. */
+    static final int[] PANEL_BOTTOM = {0xB0141922, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C};
 
     private final Config config;
     private int category;
@@ -140,8 +142,9 @@ public class PackScreen extends Screen {
 
     private void window(GuiGraphicsExtractor g, int x1, int x2) {
         Theme t = THEMES[theme()];
-        Ui.round(g, x1 - 1, top() - 1, x2 + 1, bottom() + 1, 0x70FFFFFF);
-        Ui.round(g, x1, top(), x2, bottom(), t.panel());
+        Ui.round(g, x1 + 3, top() + 4, x2 + 3, bottom() + 4, 0x40000000);
+        Ui.gradient(g, x1, top(), x2, bottom(), t.panel(), PANEL_BOTTOM[theme()]);
+        Ui.scenery(g, theme(), x1, top(), x2, bottom());
         Ui.decor(g, theme(), x1, top(), x2, bottom());
     }
 
@@ -217,7 +220,7 @@ public class PackScreen extends Screen {
                 g.text(font, "✕", x + 43, y + 2, t.text(), false);
             }
         }
-        g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 12, t.text(), false);
+        g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
         preview(g, t);
 
