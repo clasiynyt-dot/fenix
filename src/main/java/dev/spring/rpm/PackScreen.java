@@ -8,6 +8,8 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 public class PackScreen extends Screen {
@@ -34,6 +37,13 @@ public class PackScreen extends Screen {
     private final Config config;
     private int category;
     private int scroll;
+    /** Pack waiting for a new category, or null. */
+    private Config.Entry moving;
+    /** Sidebar icons in category order; the last one belongs to crosshairs. */
+    private final ItemStack[] icons = Stream.of(Items.TOTEM_OF_UNDYING, Items.DIAMOND_CHESTPLATE,
+            Items.DIAMOND_SWORD, Items.MACE, Items.STICK, Items.SHIELD, Items.ENCHANTED_BOOK, Items.FLINT_AND_STEEL,
+            Items.CHEST, Items.APPLE, Items.WRITABLE_BOOK, Items.FIREWORK_ROCKET, Items.GLOWSTONE_DUST,
+            Items.GRASS_BLOCK, Items.ENDER_PEARL, Items.REDSTONE, Items.SPYGLASS).map(ItemStack::new).toArray(ItemStack[]::new);
     private final long opened = Util.getMillis();
     private long switched = opened;
     private long closing;
@@ -55,7 +65,7 @@ public class PackScreen extends Screen {
         return (height - panelHeight()) / 2 + Math.round((1 - shown) * height);
     }
     private int bottom() { return top() + panelHeight(); }
-    private int listLeft() { return left() + 90; }
+    private int listLeft() { return left() + 102; }
     /** The player model is left out when the window is too narrow for it. */
     private int modelWidth() { return panelWidth() >= 440 ? 100 : 0; }
     private int listRight() { return right() - 4 - modelWidth(); }
@@ -71,7 +81,8 @@ public class PackScreen extends Screen {
     private void box(GuiGraphicsExtractor g, int x1, int y1, int x2, int color, String label) {
         Ui.round(g, x1, y1, x2, y1 + 12, color);
         if (in(mouseX, mouseY, x1, y1, x2, 12)) Ui.round(g, x1, y1, x2, y1 + 12, 0x30FFFFFF);
-        g.text(font, font.plainSubstrByWidth(label, x2 - x1 - 6), x1 + 3, y1 + 2, THEMES[theme()].text(), false);
+        int indent = x1 == left() + 4 ? 16 : 3;
+        g.text(font, font.plainSubstrByWidth(label, x2 - x1 - indent - 1), x1 + indent, y1 + 2, THEMES[theme()].text(), false);
     }
 
     private int theme() {
@@ -94,10 +105,18 @@ public class PackScreen extends Screen {
 
         for (int i = 0; i < CATEGORIES.length; i++) {
             int y = top() + 4 + i * 13;
-            box(g, left() + 4, y, left() + 84, i == category ? t.accent() : t.item(), CATEGORIES[i]);
+            box(g, left() + 4, y, left() + 96, i == category ? t.accent() : t.item(), CATEGORIES[i]);
         }
 
-        box(g, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 84, t.item(), "Прицелы");
+        box(g, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 96, t.item(), "Прицелы");
+
+        for (int i = 0; i < icons.length; i++) {
+            g.pose().pushMatrix();
+            g.pose().translate(left() + 6, top() + 4 + i * 13);
+            g.pose().scale(0.75f, 0.75f);
+            g.item(icons[i], 0, 0);
+            g.pose().popMatrix();
+        }
 
         List<Config.Entry> list = shown();
         for (int i = 0; i < cardsPerPage() && scroll * 2 + i < list.size(); i++) {
@@ -115,6 +134,7 @@ public class PackScreen extends Screen {
             g.text(font, font.plainSubstrByWidth(e.file, w - 42), x + 39, y + 4, t.text(), false);
             g.text(font, font.plainSubstrByWidth(p.description(), w - 42), x + 39, y + 15,
                     t.text() & 0xB0FFFFFF, false);
+            g.text(font, "⇄", x + w - 48, y + 27, t.text(), false);
             g.text(font, "▲", x + w - 30, y + 27, t.text(), false);
             g.text(font, "✕", x + w - 14, y + 27, t.text(), false);
         }
@@ -144,14 +164,21 @@ public class PackScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y();
         for (int i = 0; i < CATEGORIES.length; i++) {
-            if (in(x, y, left() + 4, top() + 4 + i * 13, left() + 84, 12)) {
+            if (in(x, y, left() + 4, top() + 4 + i * 13, left() + 96, 12)) {
+                if (moving != null) {
+                    moving.category = i;
+                    moving = null;
+                    config.save();
+                    status = "Перенесён: " + CATEGORIES[i];
+                }
                 category = i;
                 scroll = 0;
                 switched = Util.getMillis();
                 return true;
             }
         }
-        if (in(x, y, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 84, 12)) {
+        if (in(x, y, left() + 4, top() + 4 + CATEGORIES.length * 13, left() + 96, 12)) {
+            moving = null;
             minecraft.gui.setScreen(new CrosshairScreen(config, this));
             return true;
         }
@@ -163,9 +190,14 @@ public class PackScreen extends Screen {
             boolean controls = y >= cy + 24;
             if (controls && x >= cx + w - 18) {
                 config.packs.remove(e);
+                moving = null;
                 status = "Убран из библиотеки. Файл сохранён";
             } else if (controls && x >= cx + w - 36) {
                 moveUp(list, scroll * 2 + i);
+            } else if (controls && x >= cx + w - 54) {
+                moving = e;
+                status = "Выберите категорию слева";
+                return true;
             } else {
                 e.selected = !e.selected;
             }
