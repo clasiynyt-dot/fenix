@@ -344,9 +344,9 @@ public class PackScreen extends Screen {
                 g.pose().popMatrix();
                 centered(g, "Стандарт", x + 26, y + 45, 50, t.text());
             } else {
-                Previews.Preview p = Previews.get(e.file);
+                Previews.Preview p = Previews.get(e.file, e.category);
                 if (p.icon() != null) {
-                    g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x + 10, y + 8, 0, 0, 32, 32, 32, 32);
+                    icon(g, p, x + 10, y + 8);
                 } else {
                     centered(g, "?", x + 26, y + 20, 48, t.text());
                 }
@@ -381,6 +381,11 @@ public class PackScreen extends Screen {
         }
     }
 
+    private static void icon(GuiGraphicsExtractor g, Previews.Preview p, int x, int y) {
+        int sheetHeight = Math.max(32, 32 * p.height() / Math.max(1, p.width()));
+        g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x, y, 0, 0, 32, 32, 32, sheetHeight);
+    }
+
     private static String title(Config.Entry e) {
         return e.file.toLowerCase(Locale.ROOT).endsWith(".zip") ? e.file.substring(0, e.file.length() - 4) : e.file;
     }
@@ -396,10 +401,10 @@ public class PackScreen extends Screen {
                     (modelBottom - top() - 20) * 2 / 5, 0.0625F, mouseX, mouseY, minecraft.player);
         }
         if (focus != null && config.packs.contains(focus)) {
-            Previews.Preview p = Previews.get(focus.file);
+            Previews.Preview p = Previews.get(focus.file, focus.category);
             int y = modelBottom + 4;
             if (p.icon() != null && bottom() - y > 90) {
-                g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), cx - 16, y, 0, 0, 32, 32, 32, 32);
+                icon(g, p, cx - 16, y);
                 y += 36;
             }
             centered(g, title(focus), cx, y, x2 - x1, t.text());

@@ -27,28 +27,65 @@ final class Previews {
     private record Raw(byte[] icon, String description) {}
 
     private static final Preview EMPTY = new Preview(null, 0, 0, "");
-    private static final Map<String, Preview> CACHE = new HashMap<>();
+    @SuppressWarnings("unchecked")
+    private static final Map<String, Preview>[] BY_CATEGORY = new Map[17];
+
+    static {
+        for (int i = 0; i < BY_CATEGORY.length; i++) BY_CATEGORY[i] = new HashMap<>();
+    }
     private static int counter;
 
-    static Preview get(String file) {
-        Preview cached = CACHE.get(file);
+    /** Textures that show what a pack changes, by category; pack.png is the fallback. */
+    private static String[] candidates(int category) {
+        return switch (category) {
+            case 0 -> new String[] {"item/totem_of_undying"};
+            case 1 -> new String[] {"item/netherite_chestplate", "item/diamond_chestplate", "item/netherite_helmet"};
+            case 2 -> new String[] {"item/netherite_sword", "item/diamond_sword", "item/iron_sword"};
+            case 3 -> new String[] {"item/mace"};
+            case 4 -> new String[] {"item/golden_apple", "item/ender_pearl", "item/golden_carrot",
+                    "item/chorus_fruit", "item/trident", "item/experience_bottle"};
+            case 6 -> new String[] {"misc/enchanted_glint_item"};
+            case 7 -> new String[] {"block/fire_0", "block/fire_1"};
+            case 8 -> new String[] {"gui/container/inventory"};
+            case 9 -> new String[] {"item/golden_apple", "item/apple"};
+            case 13 -> new String[] {"block/grass_block_side"};
+            default -> new String[] {"item/netherite_sword", "item/diamond_sword", "item/mace",
+                    "item/totem_of_undying"};
+        };
+    }
+
+    static Preview get(String file, int category) {
+        Map<String, Preview> byFile = category < 16 ? BY_CATEGORY[category] : BY_CATEGORY[16];
+        Preview cached = byFile.get(file);
         if (cached != null) return cached;
-        CACHE.put(file, EMPTY);
+        byFile.put(file, EMPTY);
         Path path = Minecraft.getInstance().getResourcePackDirectory().resolve(file);
-        CompletableFuture.supplyAsync(() -> read(path), Util.ioPool())
-                .thenAcceptAsync(raw -> CACHE.put(file, upload(raw)), Minecraft.getInstance());
+        CompletableFuture.supplyAsync(() -> read(path, candidates(category)), Util.ioPool())
+                .thenAcceptAsync(raw -> byFile.put(file, upload(raw)), Minecraft.getInstance());
         return EMPTY;
     }
 
-    private static Raw read(Path path) {
+    private static Raw read(Path path, String[] textures) {
         try {
             if (Files.isDirectory(path)) {
                 Path icon = path.resolve("pack.png");
+                for (String texture : textures) {
+                    Path candidate = path.resolve("assets/minecraft/textures/" + texture + ".png");
+                    if (Files.exists(candidate)) {
+                        icon = candidate;
+                        break;
+                    }
+                }
                 return new Raw(Files.exists(icon) ? Files.readAllBytes(icon) : null,
                         describe(Files.readAllBytes(path.resolve("pack.mcmeta"))));
             }
             try (ZipFile zip = new ZipFile(path.toFile())) {
-                return new Raw(entry(zip, "pack.png"), describe(entry(zip, "pack.mcmeta")));
+                byte[] icon = null;
+                for (int i = 0; i < textures.length && icon == null; i++) {
+                    icon = entry(zip, "assets/minecraft/textures/" + textures[i] + ".png");
+                }
+                if (icon == null) icon = entry(zip, "pack.png");
+                return new Raw(icon, describe(entry(zip, "pack.mcmeta")));
             }
         } catch (IOException e) {
             return new Raw(null, "");

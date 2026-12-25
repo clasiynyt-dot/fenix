@@ -5,15 +5,14 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
 import org.lwjgl.sdl.SDLScancode;
 
 public class RpmClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("rpm", "main"));
+        // the movement group is the first one in the controls list
         KeyMapping open = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.rpm.open", InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_O, category));
+                "key.rpm.open", InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_O, KeyMapping.Category.MOVEMENT));
         Config config = Config.load();
         Crosshairs.register(config);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
