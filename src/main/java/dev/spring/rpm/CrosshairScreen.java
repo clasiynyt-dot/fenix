@@ -47,7 +47,9 @@ public class CrosshairScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, delta);
         int theme = Math.floorMod(config.theme, PackScreen.THEMES.length);
         PackScreen.Theme t = PackScreen.THEMES[theme];
+        ThemeArt.use(theme);
         Ui.gradient(g, left() - 4, top() - 4, left() + 312, top() + 230, t.panel(), PackScreen.PANEL_BOTTOM[theme]);
+        ThemeArt.dress(g, theme, left() - 4, top() - 4, left() + 312, top() + 230);
         Ui.scenery(g, theme, left() - 4, top() - 4, left() + 312, top() + 230);
         Ui.decor(g, theme, left() - 4, top() - 4, left() + 312, top() + 230);
         for (int i = 0; i < PER_PAGE && page * PER_PAGE + i < files.size(); i++) {

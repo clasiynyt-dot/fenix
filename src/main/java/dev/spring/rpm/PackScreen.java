@@ -255,10 +255,10 @@ public class PackScreen extends Screen {
         boolean down = Util.getMillis() - pressedAt < 140 && in(pressX, pressY, x1, y1, x2, h);
         int sink = down ? 1 : 0;
         if (over && !down) Ui.glow(g, x1, y1, x2, y1 + h, color & 0xFFFFFF);
-        Ui.round(g, x1 - 1, y1 - 1 + sink, x2 + 1, y1 + h + 1 - sink, 0x50FFFFFF);
+        Ui.round(g, x1 - 1, y1 - 1 + sink, x2 + 1, y1 + h + 1 - sink, ThemeArt.RIM[theme()]);
         Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, color | 0xC0000000);
         Ui.round(g, x1 + 2, y1 + 1 + sink, x2 - 2, y1 + h / 2, 0x20FFFFFF);
-        if (over) Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, 0x20FFFFFF);
+        if (over) ThemeArt.sheen(g, x1, y1 + sink, x2, y1 + h - sink);
         centered(g, label, (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, THEMES[theme()].text());
     }
 
@@ -267,8 +267,9 @@ public class PackScreen extends Screen {
         for (int i = 6; i >= 2; i -= 2) {
             Ui.round(g, x1 - i + 2, top() - i + 5, x2 + i + 2, bottom() + i + 3, 0x18000000);
         }
-        Ui.round(g, x1 - 1, top() - 1, x2 + 1, bottom() + 1, 0x38FFFFFF);
+        Ui.round(g, x1 - 1, top() - 1, x2 + 1, bottom() + 1, ThemeArt.RIM[theme()]);
         Ui.gradient(g, x1, top(), x2, bottom(), t.panel(), PANEL_BOTTOM[theme()]);
+        ThemeArt.dress(g, theme(), x1, top(), x2, bottom());
         Ui.scenery(g, theme(), x1, top(), x2, bottom());
         Ui.round(g, x1 + 4, top() + 1, x2 - 4, top() + 14, 0x0CFFFFFF);
         Ui.decor(g, theme(), x1, top(), x2, bottom());
@@ -284,6 +285,7 @@ public class PackScreen extends Screen {
             minecraft.gui.setScreen(null);
             return;
         }
+        ThemeArt.use(theme());
         Theme t = THEMES[theme()];
         Backdrop.draw(g, width, height, closing == 0 ? Ui.ease(opened, 300) : 1 - Ui.ease(closing, 160));
         window(g, left(), mainRight());
@@ -296,7 +298,7 @@ public class PackScreen extends Screen {
             int[] r = tabBox(i);
             int bx = gridLeft() + r[0], by = top() + r[1], bw = r[2];
             boolean active = i == 0 ? tab.isEmpty() : tab.equals(tabs()[i]);
-            Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFF7CFF9A : 0x40FFFFFF);
+            Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
             Ui.round(g, bx, by, bx + bw, by + 13, active ? t.accent() : t.panel());
             if (in(mouseX, mouseY, bx, by, bx + bw, 13)) Ui.round(g, bx, by, bx + bw, by + 13, 0x30FFFFFF);
             g.text(font, tabs()[i], bx + 5, by + 3, t.text(), false);
@@ -348,10 +350,10 @@ public class PackScreen extends Screen {
             if (over) y -= 1;
             if (active) Ui.glow(g, x, y, x + 52, y + 56, t.accent() & 0xFFFFFF);
             else if (over) Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
-            Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFF7CFF9A : 0x50FFFFFF);
+            Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
             Ui.round(g, x, y, x + 52, y + 56, active ? t.panel() : t.item());
             if (active) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x90FFFFFF);
-            if (over) Ui.round(g, x, y, x + 52, y + 56, 0x25FFFFFF);
+            if (over) ThemeArt.sheen(g, x, y, x + 52, y + 56);
             if (e == null) {
                 ItemStack icon = category < CATEGORIES.length ? icons[category] : customIcon;
                 g.pose().pushMatrix();
@@ -388,6 +390,8 @@ public class PackScreen extends Screen {
         g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
         preview(g, t);
+        ThemeArt.transition(g, left(), top(), mainRight(), bottom());
+        ThemeArt.transition(g, mainRight() + 8, top(), right(), bottom());
 
         if (notifiedAt != 0 && Util.getMillis() - notifiedAt < 8000) {
             int w = font.width(notice) + 20;

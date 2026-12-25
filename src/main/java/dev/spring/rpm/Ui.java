@@ -5,15 +5,16 @@ import net.minecraft.util.Util;
 
 /** Drawing helpers shared by both screens. Nothing here allocates per frame. */
 final class Ui {
-    private static final int[] CORNER = {5, 3, 2, 1, 1};
+    /** Corner profile of the active theme. */
+    static int[] corner = {5, 3, 2, 1, 1};
 
     static void round(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
-        int corner = Math.min(CORNER.length, (y2 - y1) / 2);
-        for (int i = 0; i < corner; i++) {
-            g.fill(x1 + CORNER[i], y1 + i, x2 - CORNER[i], y1 + i + 1, color);
-            g.fill(x1 + CORNER[i], y2 - i - 1, x2 - CORNER[i], y2 - i, color);
+        int rows = Math.min(corner.length, (y2 - y1) / 2);
+        for (int i = 0; i < rows; i++) {
+            g.fill(x1 + corner[i], y1 + i, x2 - corner[i], y1 + i + 1, color);
+            g.fill(x1 + corner[i], y2 - i - 1, x2 - corner[i], y2 - i, color);
         }
-        g.fill(x1, y1 + corner, x2, y2 - corner, color);
+        g.fill(x1, y1 + rows, x2, y2 - rows, color);
     }
 
     /** Soft halo around a rounded shape; rgb has no alpha. */
@@ -36,8 +37,8 @@ final class Ui {
         // rounded edges row by row, the middle in bands of four: a third of the draw calls
         for (int row = 0; row < height; ) {
             int edge = Math.min(row, height - 1 - row);
-            int inset = edge < CORNER.length ? CORNER[edge] : 0;
-            int step = edge < CORNER.length ? 1 : Math.max(1, Math.min(4, height - CORNER.length - row));
+            int inset = edge < corner.length ? corner[edge] : 0;
+            int step = edge < corner.length ? 1 : Math.max(1, Math.min(4, height - corner.length - row));
             g.fill(x1 + inset, y1 + row, x2 - inset, y1 + row + step, mix(top, bottom, row / (float) height));
             row += step;
         }
@@ -52,7 +53,7 @@ final class Ui {
         return result;
     }
 
-    private static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
+    static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
         for (int dy = -r; dy <= r; dy++) {
             int half = (int) Math.sqrt(r * r - dy * dy);
             g.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
