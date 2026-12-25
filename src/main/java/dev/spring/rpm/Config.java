@@ -40,6 +40,7 @@ public class Config {
     public int crossSize = 15;
     public int crossX;
     public int crossY;
+    public List<String> crossFavorites = new ArrayList<>();
     public List<Entry> packs = new ArrayList<>();
     /** Pack ids this mod has enabled, so reset never touches other packs. */
     public List<String> applied = new ArrayList<>();

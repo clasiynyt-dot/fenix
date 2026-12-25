@@ -36,7 +36,26 @@ final class Crosshairs {
         return dir;
     }
 
+    /** Built-in crosshairs shipped inside the mod; they cannot be deleted. */
+    static final List<String> BUILT_IN = List.of("std_cross_white.png", "std_cross_green.png", "std_cross_cyan.png",
+            "std_dot_red.png", "std_dot_white.png", "std_dot_yellow.png", "std_circle_white.png",
+            "std_circle_green.png", "std_circle_red.png");
+
+    private static void install() {
+        Path dir = dir();
+        for (String name : BUILT_IN) {
+            Path target = dir.resolve(name);
+            if (Files.exists(target)) continue;
+            try (InputStream in = Crosshairs.class.getResourceAsStream("/assets/rpm/crosshairs/" + name)) {
+                if (in != null) Files.copy(in, target);
+            } catch (IOException ignored) {
+                // a missing preset just does not show up
+            }
+        }
+    }
+
     static List<String> list() {
+        install();
         try (var files = Files.list(dir())) {
             return files.map(f -> f.getFileName().toString())
                     .filter(n -> n.toLowerCase(Locale.ROOT).endsWith(".png")).sorted().toList();
