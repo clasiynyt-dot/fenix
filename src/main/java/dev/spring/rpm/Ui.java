@@ -16,6 +16,13 @@ final class Ui {
         g.fill(x1, y1 + corner, x2, y2 - corner, color);
     }
 
+    /** Soft halo around a rounded shape; rgb has no alpha. */
+    static void glow(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int rgb) {
+        for (int i = 3; i >= 1; i--) {
+            round(g, x1 - i, y1 - i, x2 + i, y2 + i, 0x14000000 | rgb);
+        }
+    }
+
     /** 0 to 1 with a soft stop, starting at the given time. */
     static float ease(long since, int millis) {
         float t = Math.clamp((Util.getMillis() - since) / (float) millis, 0f, 1f);

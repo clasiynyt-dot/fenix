@@ -30,14 +30,14 @@ public class PackScreen extends Screen {
     record Theme(String name, int panel, int item, int accent, int text) {}
 
     static final Theme[] THEMES = {
-            new Theme("Прозрачная", 0xB0202630, 0x30FFFFFF, 0xFF45A553, 0xFFFFFFFF),
+            new Theme("Прозрачная", 0x8C161A24, 0x2CFFFFFF, 0xFF3FB35A, 0xFFF4F7FF),
             new Theme("Зимняя", 0xF01B3A66, 0x40DDF0FF, 0xFF3D9FDB, 0xFFFFFFFF),
             new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
             new Theme("Весенняя", 0xF0CFEFD9, 0xB0FFFFFF, 0xFFE0588F, 0xFF24401F),
             new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB),
             new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC)};
     /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xB0141922, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C, 0xF0451C12};
+    static final int[] PANEL_BOTTOM = {0xA80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C, 0xF0451C12};
 
     private final Config config;
     private int category;
@@ -59,6 +59,9 @@ public class PackScreen extends Screen {
     /** Tab inside the open category; empty means "all". */
     private String tab = "";
     private boolean picking;
+    private long pressedAt;
+    private double pressX;
+    private double pressY;
     private static final String[] TOTEM_TABS = {"Все", "Крушитель", "Каратель", "Раздор", "Тиран", "Ярость",
             "Вихрь", "Мрак", "Демон", "Обычный тотем"};
     private static final String[] ITEM_TABS = {"Все", "Чарки", "Гэплы", "Морковь", "Хорус", "Трапки",
@@ -248,16 +251,26 @@ public class PackScreen extends Screen {
     }
 
     private void button(GuiGraphicsExtractor g, int x1, int y1, int x2, int h, int color, String label) {
-        Ui.round(g, x1, y1, x2, y1 + h, color);
-        if (in(mouseX, mouseY, x1, y1, x2, h)) Ui.round(g, x1, y1, x2, y1 + h, 0x30FFFFFF);
-        centered(g, label, (x1 + x2) / 2, y1 + (h - 8) / 2, x2 - x1 - 4, THEMES[theme()].text());
+        boolean over = in(mouseX, mouseY, x1, y1, x2, h);
+        boolean down = Util.getMillis() - pressedAt < 140 && in(pressX, pressY, x1, y1, x2, h);
+        int sink = down ? 1 : 0;
+        if (over && !down) Ui.glow(g, x1, y1, x2, y1 + h, color & 0xFFFFFF);
+        Ui.round(g, x1 - 1, y1 - 1 + sink, x2 + 1, y1 + h + 1 - sink, 0x50FFFFFF);
+        Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, color | 0xC0000000);
+        Ui.round(g, x1 + 2, y1 + 1 + sink, x2 - 2, y1 + h / 2, 0x20FFFFFF);
+        if (over) Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, 0x20FFFFFF);
+        centered(g, label, (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, THEMES[theme()].text());
     }
 
     private void window(GuiGraphicsExtractor g, int x1, int x2) {
         Theme t = THEMES[theme()];
-        Ui.round(g, x1 + 3, top() + 4, x2 + 3, bottom() + 4, 0x40000000);
+        for (int i = 6; i >= 2; i -= 2) {
+            Ui.round(g, x1 - i + 2, top() - i + 5, x2 + i + 2, bottom() + i + 3, 0x18000000);
+        }
+        Ui.round(g, x1 - 1, top() - 1, x2 + 1, bottom() + 1, 0x38FFFFFF);
         Ui.gradient(g, x1, top(), x2, bottom(), t.panel(), PANEL_BOTTOM[theme()]);
         Ui.scenery(g, theme(), x1, top(), x2, bottom());
+        Ui.round(g, x1 + 4, top() + 1, x2 - 4, top() + 14, 0x0CFFFFFF);
         Ui.decor(g, theme(), x1, top(), x2, bottom());
     }
 
@@ -272,6 +285,7 @@ public class PackScreen extends Screen {
             return;
         }
         Theme t = THEMES[theme()];
+        Backdrop.draw(g, width, height, closing == 0 ? Ui.ease(opened, 300) : 1 - Ui.ease(closing, 160));
         window(g, left(), mainRight());
         window(g, mainRight() + 8, right());
         if (picking) {
@@ -331,6 +345,9 @@ public class PackScreen extends Screen {
             }
             Config.Entry e = index == 0 ? null : list.get(index - 1);
             boolean active = e == null ? shownSelected == 0 : e.selected;
+            if (over) y -= 1;
+            if (active) Ui.glow(g, x, y, x + 52, y + 56, t.accent() & 0xFFFFFF);
+            else if (over) Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
             Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFF7CFF9A : 0x50FFFFFF);
             Ui.round(g, x, y, x + 52, y + 56, active ? t.panel() : t.item());
             if (active) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x90FFFFFF);
@@ -423,6 +440,9 @@ public class PackScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y();
+        pressedAt = Util.getMillis();
+        pressX = x;
+        pressY = y;
         if (picking) {
             clickPicker(x, y);
             return true;
