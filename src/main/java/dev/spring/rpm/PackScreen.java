@@ -25,7 +25,7 @@ import java.util.zip.ZipFile;
 
 public class PackScreen extends Screen {
     private static final String[] CATEGORIES = {"Талисманы", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
-            "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky", "Оптимизация"};
+            "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky"};
 
     record Theme(String name, int panel, int item, int accent, int text) {}
 
@@ -48,7 +48,7 @@ public class PackScreen extends Screen {
     private final ItemStack[] icons = Stream.of(Items.TOTEM_OF_UNDYING, Items.DIAMOND_CHESTPLATE,
             Items.DIAMOND_SWORD, Items.MACE, Items.STICK, Items.SHIELD, Items.ENCHANTED_BOOK, Items.FLINT_AND_STEEL,
             Items.CHEST, Items.APPLE, Items.WRITABLE_BOOK, Items.FIREWORK_ROCKET, Items.GLOWSTONE_DUST,
-            Items.GRASS_BLOCK, Items.ENDER_PEARL, Items.REDSTONE, Items.SPYGLASS).map(ItemStack::new).toArray(ItemStack[]::new);
+            Items.GRASS_BLOCK, Items.ENDER_PEARL, Items.SPYGLASS).map(ItemStack::new).toArray(ItemStack[]::new);
     private final long opened = Util.getMillis();
     private long switched = opened;
     private long closing;

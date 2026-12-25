@@ -35,6 +35,8 @@ public class Config {
     /** Grows on every save so screens know when to rebuild their lists. */
     transient int version;
     public int theme = 0;
+    /** 1 once the removed "Optimization" category (index 15) has been migrated. */
+    public int layout;
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;
@@ -53,7 +55,10 @@ public class Config {
         if (Files.exists(path())) {
             try {
                 Config c = GSON.fromJson(Files.readString(path()), Config.class);
-                if (c != null) return c;
+                if (c != null) {
+                    c.migrate();
+                    return c;
+                }
             } catch (IOException | RuntimeException e) {
                 LOG.error("Cannot read config, keeping a backup", e);
                 try {
@@ -63,7 +68,24 @@ public class Config {
                 }
             }
         }
-        return new Config();
+        Config fresh = new Config();
+        fresh.layout = 1;
+        return fresh;
+    }
+
+    /** Packs from the removed category move to "Items"; own categories shift down by one. */
+    private void migrate() {
+        if (layout >= 1) return;
+        for (Entry e : packs) {
+            if (e.category == 15) {
+                e.category = 4;
+                e.sub = "";
+            } else if (e.category > 15) {
+                e.category--;
+            }
+        }
+        layout = 1;
+        save();
     }
 
     void save() {
