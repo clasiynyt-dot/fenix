@@ -1,8 +1,11 @@
 package dev.spring.rpm;
 
+import com.google.gson.Gson;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.slf4j.LoggerFactory;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -24,7 +27,7 @@ import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 public class PackScreen extends Screen {
-    private static final String[] CATEGORIES = {"Талисманы", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
+    static final String[] CATEGORIES = {"Талисманы", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
             "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky"};
 
     record Theme(String name, int panel, int item, int accent, int text) {}
@@ -431,6 +434,8 @@ public class PackScreen extends Screen {
             centered(g, title(focus), cx, y, x2 - x1, t.text());
             if (y + 22 < bottom() - 44) centered(g, p.description(), cx, y + 11, x2 - x1, t.text() & 0xB0FFFFFF);
         }
+        button(g, x2 - 34, top() + 4, x2 - 18, 14, t.item(), "⇪");
+        button(g, x2 - 16, top() + 4, x2, 14, t.item(), "⌨");
         button(g, x1, bottom() - 42, x2, 20, t.accent(), "Применить");
         button(g, x1, bottom() - 19, x2, 14, t.item(), "Сбросить");
     }
@@ -536,6 +541,14 @@ public class PackScreen extends Screen {
             return true;
         }
         int x1 = mainRight() + 14, x2 = right() - 6;
+        if (in(x, y, x2 - 16, top() + 4, x2, 14)) {
+            minecraft.gui.setScreen(new KeyBindsScreen(this, minecraft.options));
+            return true;
+        }
+        if (in(x, y, x2 - 34, top() + 4, x2 - 18, 14)) {
+            share();
+            return true;
+        }
         if (in(x, y, x1, bottom() - 42, x2, 20)) {
             apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
         } else if (in(x, y, x1, bottom() - 19, x2, 14)) {
@@ -545,6 +558,28 @@ public class PackScreen extends Screen {
             return super.mouseClicked(event, doubleClick);
         }
         return true;
+    }
+
+    private boolean sharing;
+
+    private void share() {
+        if (sharing) return;
+        sharing = true;
+        status = "Собираю мод для друга…";
+        String json = new Gson().toJson(config);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return "Готово: " + Share.export(json) + " паков, файл в .minecraft";
+            } catch (IOException | RuntimeException e) {
+                LoggerFactory.getLogger("rpm").error("Export failed", e);
+                return "Не удалось создать файл";
+            }
+        }, Util.ioPool()).thenAcceptAsync(result -> {
+            sharing = false;
+            status = result;
+            notice = result;
+            notifiedAt = Util.getMillis();
+        }, minecraft);
     }
 
     /** Lower in the list means higher priority in game. */

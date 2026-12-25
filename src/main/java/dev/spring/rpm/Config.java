@@ -37,6 +37,8 @@ public class Config {
     public int theme = 0;
     /** 1 once the removed "Optimization" category (index 15) has been migrated. */
     public int layout;
+    /** Hash of the shared library already unpacked. */
+    public int bundle;
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;
