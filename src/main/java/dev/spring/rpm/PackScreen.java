@@ -40,9 +40,11 @@ public class PackScreen extends Screen {
             new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
             new Theme("Чёрно-серая", 0xF4111113, 0x24FFFFFF, 0xFF6E6E76, 0xFFEDEDF0),
             new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB),
-            new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC)};
+            new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC),
+            new Theme("Весенняя", 0xF02F5D4A, 0x38FFFFFF, 0xFF3F9E63, 0xFFF4FFF6),
+            new Theme("Неоновая", 0xF2071726, 0x2400E5FF, 0xFF0887A8, 0xFFE6FBFF)};
     /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xD80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF42C2C31, 0xF0A0521C, 0xF0451C12};
+    static final int[] PANEL_BOTTOM = {0xD80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF42C2C31, 0xF0A0521C, 0xF0451C12, 0xF07A5A72, 0xF4030A14};
 
     private final Config config;
     private int category;
@@ -300,13 +302,13 @@ public class PackScreen extends Screen {
 
     private void drawPicker(GuiGraphicsExtractor g) {
         g.fill(0, 0, width, height, 0x90000000);
-        int x = width / 2 - 130, y = height / 2 - 100;
-        Ui.round(g, x - 1, y - 1, x + 261, y + 201, 0x70FFFFFF);
-        Ui.round(g, x, y, x + 260, y + 200, 0xF81C2230);
+        int x = width / 2 - 130, y = height / 2 - 119;
+        Ui.round(g, x - 1, y - 1, x + 261, y + 239, 0x70FFFFFF);
+        Ui.round(g, x, y, x + 260, y + 238, 0xF81C2230);
         g.text(font, Lang.t("Выберите тему"), x + 12, y + 10, 0xFFFFFFFF, false);
         g.text(font, "✕", x + 244, y + 10, 0xFFFFFFFF, false);
         for (int i = 0; i < THEMES.length; i++) {
-            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 50;
+            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 48;
             boolean over = in(mouseX, mouseY, cx, cy, cx + 120, 46);
             Ui.round(g, cx - 1, cy - 1, cx + 121, cy + 47,
                     i == theme() ? 0xFF3DD26A : over ? 0xFFFFFFFF : 0x50FFFFFF);
@@ -316,24 +318,24 @@ public class PackScreen extends Screen {
             Ui.round(g, cx + 4, cy + 16, cx + 12 + font.width(Lang.t(THEMES[i].name())), cy + 30, 0xA0000000);
             g.text(font, Lang.t(THEMES[i].name()), cx + 8, cy + 19, 0xFFFFFFFF, false);
         }
-        g.text(font, Lang.t("Активная: " + THEMES[theme()].name()), x + 12, y + 182, 0xFFFFFFFF, false);
-        g.text(font, Lang.t("Сбросить тему"), x + 248 - font.width(Lang.t("Сбросить тему")), y + 182, 0xFFB8C4D8, false);
+        g.text(font, Lang.t("Активная: " + THEMES[theme()].name()), x + 12, y + 222, 0xFFFFFFFF, false);
+        g.text(font, Lang.t("Сбросить тему"), x + 248 - font.width(Lang.t("Сбросить тему")), y + 222, 0xFFB8C4D8, false);
     }
 
     private void clickPicker(double mx, double my) {
-        int x = width / 2 - 130, y = height / 2 - 100;
+        int x = width / 2 - 130, y = height / 2 - 119;
         for (int i = 0; i < THEMES.length; i++) {
-            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 50;
+            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 48;
             if (in(mx, my, cx, cy, cx + 120, 46)) {
                 config.theme = i;
                 config.save();
                 return;
             }
         }
-        if (in(mx, my, x + 160, y + 178, x + 252, 16)) {
+        if (in(mx, my, x + 160, y + 218, x + 252, 16)) {
             config.theme = 0;
             config.save();
-        } else if (in(mx, my, x + 236, y + 4, x + 256, 20) || !in(mx, my, x, y, x + 260, 200)) {
+        } else if (in(mx, my, x + 236, y + 4, x + 256, 20) || !in(mx, my, x, y, x + 260, 238)) {
             picking = false;
         }
     }

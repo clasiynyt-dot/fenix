@@ -7,8 +7,8 @@ import net.minecraft.util.Util;
 final class ThemeArt {
     // glass, winter, summer, black-grey, autumn, halloween
     private static final int[][] SHAPES = {
-            {6, 4, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {2, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
-    static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0x90808088, 0xB0E8B64C, 0xB0A96BFF};
+            {6, 4, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {2, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}, {6, 4, 3, 2, 1, 1}, {4, 2, 1, 1}};
+    static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0x90808088, 0xB0E8B64C, 0xB0A96BFF, 0xB0CDEFC0, 0xC000D8FF};
 
     private static int current = -1;
     private static int previous = -1;
@@ -115,6 +115,18 @@ final class ThemeArt {
                 }
                 int shine = x1 + 10 + (int) (ms / 8 % (w * 2));
                 if (shine < x2 - 34) g.fill(shine, y1 + 2, shine + 24, y1 + 3, 0xF0FFF3C4);
+            }
+            case 6 -> { // spring: soft warm light from above and a fresh green rim
+                light(g, x1 + r, y1 + r, r, 0xFFF4C2, 9);
+                light(g, x2 - r, y2 - r, r, 0xFFB7D5, 9);
+                edges(g, x1, y1, x2, y2, 2, 0x70DDF5D0);
+            }
+            case 7 -> { // client: a slowly breathing neon outline
+                light(g, x1 + r, y1 + r, r, 0x00E5FF, 7);
+                light(g, x2 - r, y2 - r, r, 0x0077FF, 7);
+                edges(g, x1, y1, x2, y2, 1, alpha(0x00E5FF, 130 + pulse * 100));
+                edges(g, x1, y1, x2, y2, 2, alpha(0x00E5FF, 40 + pulse * 40));
+                edges(g, x1, y1, x2, y2, 3, alpha(0x00E5FF, 15 + pulse * 20));
             }
             default -> { // halloween: breathing rim and a spark running around it
                 light(g, x1 + r, y2 - r, r, 0x8E3BFF, (int) (8 + pulse * 7));

@@ -63,6 +63,7 @@ final class Ui {
     /** Still picture along the edges of a window, drawn behind the content. */
     static void scenery(GuiGraphicsExtractor g, int theme, int x1, int y1, int x2, int y2) {
         int from = x1 + 4, to = x2 - 4;
+        if (Particles.handles(theme)) return;
         switch (theme) {
             case 1 -> {
                 for (int x = from; x < to; x += 2) {
@@ -212,6 +213,10 @@ final class Ui {
     /** Falling snow, petals or leaves, or rising summer sparks. Theme 0 has none. */
     static void decor(GuiGraphicsExtractor g, int theme, int x1, int y1, int x2, int y2) {
         if (theme == 0) return;
+        if (Particles.handles(theme)) {
+            Particles.draw(g, theme, x1, y1, x2, y2);
+            return;
+        }
         if (theme == 5) {
             spooky(g, x1, y1, x2, y2);
             return;
