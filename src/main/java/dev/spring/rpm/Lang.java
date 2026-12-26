@@ -39,8 +39,8 @@ final class Lang {
             Зеркало: ВЫКЛ=Mirror: OFF|Сохранить и надеть=Save and apply|Отмена=Undo|Очистить=Clear|Талисман=Totem|\
             Меч=Sword|Булава=Mace|Золотое яблоко=Golden apple|Перка=Pearl|Нагрудник=Chestplate|\
             ЛКМ рисовать, ПКМ стереть, Ctrl+Z отмена=Left draws, right erases, Ctrl+Z undoes|\
-            Новая категория=New category|Меч сменён без загрузки=Sword changed without loading|\
-            Мгновенная смена меча не сработала=Instant sword change failed|Добавить свой ресурспак в мод=Add your own resource pack|\
+            Новая категория=New category|Сменено без загрузки=Changed without loading|Паков с обычной загрузкой: =Packs loaded the normal way: |\
+            Мгновенная смена не сработала=Instant change failed|Добавить свой ресурспак в мод=Add your own resource pack|\
             ⇩ Перетащи сюда ZIP-файл=⇩ Drop a ZIP file here|Или нажми на пак из папки:=Or click a pack from the folder:|\
             Новых паков в папке нет=No new packs in the folder|Открыть папку=Open folder|Файл для друга=Friend file|\
             ✔ Файл для друга готов=✔ The friend file is ready|Файла для друга ещё нет=No friend file yet|\

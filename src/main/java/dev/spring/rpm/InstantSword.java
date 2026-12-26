@@ -14,69 +14,96 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Changes sword pictures by writing straight into the item atlas, without reloading resources. */
+/**
+ * Changes item pictures (swords and everything else) by writing straight into the item atlas,
+ * without reloading resources.
+ */
 final class InstantSword {
-    private static final String[] SWORDS = {"netherite_sword", "diamond_sword", "iron_sword", "golden_sword",
-            "stone_sword", "wooden_sword", "copper_sword"};
+    private static final String ROOT = "assets/minecraft/";
+    private static final String ITEMS = ROOT + "textures/item/";
 
     private static final Map<String, byte[]> images = new HashMap<>();
-    /** The atlas entry we last wrote to; a new one means the game reloaded and needs painting again. */
+    /** Items currently repainted, so they can be given their own picture back. */
+    private static final Set<String> touched = new HashSet<>();
+    /** The atlas entry we last saw; a new one means the game reloaded and needs painting again. */
     private static TextureAtlasSprite painted;
 
-    /** True if the pack only redraws sword textures in a way that can be swapped in place. */
+    /** True if everything the pack changes is an item picture. */
     static boolean supports(String pack) {
         return !read(pack).isEmpty();
     }
 
-    /** Sword textures of a pack. Empty if it has none, or uses its own 3D models. */
+    /** Models, sounds, sky, armour on the body and the like can only be loaded the normal way. */
+    private static boolean needsReload(String file) {
+        if (!file.startsWith("assets/")) return false;
+        boolean itemPicture = file.startsWith(ITEMS) && file.endsWith(".png")
+                && file.indexOf('/', ITEMS.length()) < 0;
+        return !itemPicture;
+    }
+
+    private static String name(String file) {
+        return file.substring(ITEMS.length(), file.length() - 4);
+    }
+
+    /** Item pictures of a pack. Empty if any part of it needs a normal reload. */
     private static Map<String, byte[]> read(String pack) {
         Map<String, byte[]> result = new HashMap<>();
         Path path = Minecraft.getInstance().getResourcePackDirectory().resolve(pack);
         try {
             if (Files.isDirectory(path)) {
-                for (String sword : SWORDS) {
-                    if (Files.exists(path.resolve("assets/minecraft/models/item/" + sword + ".json"))
-                            || Files.exists(path.resolve("assets/minecraft/items/" + sword + ".json"))) return Map.of();
-                    Path file = path.resolve("assets/minecraft/textures/item/" + sword + ".png");
-                    if (Files.exists(file)) result.put(sword, Files.readAllBytes(file));
+                try (var walk = Files.walk(path)) {
+                    for (Path file : walk.filter(Files::isRegularFile).toList()) {
+                        String entry = path.relativize(file).toString().replace('\\', '/');
+                        if (needsReload(entry)) return Map.of();
+                        if (entry.startsWith(ITEMS)) result.put(name(entry), Files.readAllBytes(file));
+                    }
                 }
             } else {
                 try (ZipFile zip = new ZipFile(path.toFile())) {
-                    for (String sword : SWORDS) {
-                        if (zip.getEntry("assets/minecraft/models/item/" + sword + ".json") != null
-                                || zip.getEntry("assets/minecraft/items/" + sword + ".json") != null) return Map.of();
-                        ZipEntry entry = zip.getEntry("assets/minecraft/textures/item/" + sword + ".png");
-                        if (entry == null) continue;
+                    for (ZipEntry entry : java.util.Collections.list(zip.entries())) {
+                        if (entry.isDirectory()) continue;
+                        if (needsReload(entry.getName())) return Map.of();
+                        if (!entry.getName().startsWith(ITEMS)) continue;
                         try (InputStream in = zip.getInputStream(entry)) {
-                            result.put(sword, in.readAllBytes());
+                            result.put(name(entry.getName()), in.readAllBytes());
                         }
                     }
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             return Map.of();
         }
         return result;
     }
 
-    /** Puts the pack on, or the game's own swords back when the name is empty. */
-    static boolean use(String pack) {
+    /** Later packs win, the same order the game uses. */
+    private static void collect(List<String> packs) {
         images.clear();
-        if (!pack.isEmpty()) images.putAll(read(pack));
+        for (String pack : packs) images.putAll(read(pack));
+    }
+
+    /** Puts these packs on; items no longer covered get the game's picture back. */
+    static boolean use(List<String> packs) {
+        collect(packs);
         return paint();
     }
 
-    /** Called every tick while a sword pack is on, so it survives restarts and reloads. */
+    /** Called every tick, so the pictures survive restarts and reloads. */
     static void tick(Config config) {
-        if (config.instantSword.isEmpty()) return;
+        if (config.instant.isEmpty()) return;
         try {
             TextureAtlasSprite sprite = atlas().getSprite(id("netherite_sword"));
             if (sprite == painted) return;
-            if (images.isEmpty()) images.putAll(read(config.instantSword));
+            // a fresh atlas holds only the game's own pictures
+            touched.clear();
+            if (images.isEmpty()) collect(config.instant);
             paint();
         } catch (RuntimeException e) {
             // the atlas does not exist yet while the game is starting
@@ -87,26 +114,30 @@ final class InstantSword {
         return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.ITEMS);
     }
 
-    private static Identifier id(String sword) {
-        return Identifier.withDefaultNamespace("item/" + sword);
+    private static Identifier id(String item) {
+        return Identifier.withDefaultNamespace("item/" + item);
     }
 
     private static boolean paint() {
         try {
             TextureAtlas atlas = atlas();
             painted = atlas.getSprite(id("netherite_sword"));
-            for (String sword : SWORDS) {
-                TextureAtlasSprite sprite = atlas.getSprite(id(sword));
-                // a sword this version does not have resolves to the "missing" picture
-                if (!sprite.contents().name().equals(id(sword))) continue;
-                byte[] bytes = images.get(sword);
-                try (InputStream in = bytes != null ? new java.io.ByteArrayInputStream(bytes) : original(sword)) {
+            Set<String> names = new HashSet<>(touched);
+            names.addAll(images.keySet());
+            for (String item : names) {
+                TextureAtlasSprite sprite = atlas.getSprite(id(item));
+                // an item this version does not have resolves to the "missing" picture
+                if (!sprite.contents().name().equals(id(item))) continue;
+                byte[] bytes = images.get(item);
+                try (InputStream in = bytes != null ? new java.io.ByteArrayInputStream(bytes) : original(item)) {
                     if (in != null) write(atlas, sprite, in);
                 }
             }
+            touched.clear();
+            touched.addAll(images.keySet());
             return true;
         } catch (IOException | RuntimeException | LinkageError e) {
-            LoggerFactory.getLogger("rpm").error("Instant sword swap failed", e);
+            LoggerFactory.getLogger("rpm").error("Instant item swap failed", e);
             return false;
         }
     }

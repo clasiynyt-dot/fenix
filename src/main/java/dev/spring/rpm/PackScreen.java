@@ -956,17 +956,17 @@ public class PackScreen extends Screen {
     }
 
     private void apply(List<String> wanted) {
-        // the last selected sword pack that allows it is painted in place instead of being loaded
+        // packs that only redraw items are painted in place instead of being loaded
         List<String> chosen = new ArrayList<>(wanted);
-        String sword = "";
+        List<String> instant = new ArrayList<>();
         for (Config.Entry e : config.packs) {
-            if (e.category == 2 && chosen.contains(e.id()) && InstantSword.supports(e.file)) {
+            if (chosen.contains(e.id()) && InstantSword.supports(e.file)) {
                 chosen.remove(e.id());
-                sword = e.file;
+                instant.add(e.file);
             }
         }
-        boolean swordChanged = !sword.equals(config.instantSword);
-        config.instantSword = sword;
+        boolean instantChanged = !instant.isEmpty() || !config.instant.isEmpty();
+        config.instant = instant;
         PackRepository repo = minecraft.getResourcePackRepository();
         repo.reload();
         List<String> selected = new ArrayList<>(repo.getSelectedIds());
@@ -985,9 +985,14 @@ public class PackScreen extends Screen {
         }
         repo.setSelected(selected);
         minecraft.options.updateResourcePacks(repo);
-        if (swordChanged || !sword.isEmpty()) {
-            boolean done = InstantSword.use(sword);
-            status = done ? "Меч сменён без загрузки" : "Мгновенная смена меча не сработала";
+        if (instantChanged) {
+            if (!InstantSword.use(instant)) {
+                status = "Мгновенная смена не сработала";
+            } else if (chosen.isEmpty()) {
+                status = "Сменено без загрузки";
+            } else {
+                status = "Паков с обычной загрузкой: " + chosen.size();
+            }
             notice = "✔ " + status;
             notifiedAt = Util.getMillis();
         }
