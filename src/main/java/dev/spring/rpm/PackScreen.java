@@ -675,8 +675,27 @@ public class PackScreen extends Screen {
         }
     }
 
+    void studioSaved(String file, int target) {
+        Config.Entry entry = config.packs.stream().filter(e -> e.file.equals(file)).findFirst().orElse(null);
+        if (entry == null) {
+            entry = new Config.Entry(file, target);
+            config.packs.add(entry);
+        }
+        entry.selected = true;
+        focus = entry;
+        category = target;
+        cross = false;
+        tab = "";
+        Previews.forget(file);
+        boolean already = config.applied.contains(entry.id());
+        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+        // the pack list did not change, so ask for the new texture ourselves
+        if (already) minecraft.reloadResourcePacks();
+    }
+
     private void headerButtons(GuiGraphicsExtractor g, Theme t) {
         int x2 = right() - 6;
+        button(g, mainRight() + 14, bottom() - 20, x2, 14, t.item(), "✎ Студия");
         button(g, x2 - 34, top() + 4, x2 - 18, 14, t.item(), "⇪");
         button(g, x2 - 16, top() + 4, x2, 14, t.item(), "⌨");
     }
@@ -805,6 +824,10 @@ public class PackScreen extends Screen {
                 scroll = 0;
                 switched = Util.getMillis();
             }
+            return true;
+        }
+        if (in(x, y, mainRight() + 14, bottom() - 20, right() - 6, 14)) {
+            minecraft.gui.setScreen(new StudioScreen(this, category));
             return true;
         }
         if (cross && pane.click(x, y, doubleClick)) return true;

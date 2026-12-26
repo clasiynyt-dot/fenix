@@ -54,6 +54,11 @@ final class Previews {
         };
     }
 
+    /** Drops the cached picture of a pack that was just redrawn. */
+    static void forget(String file) {
+        for (Map<String, Preview> byFile : BY_CATEGORY) byFile.remove(file);
+    }
+
     static Preview get(String file, int category) {
         Map<String, Preview> byFile = category < 16 ? BY_CATEGORY[category] : BY_CATEGORY[16];
         Preview cached = byFile.get(file);
