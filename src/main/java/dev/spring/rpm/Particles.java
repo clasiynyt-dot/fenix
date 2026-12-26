@@ -3,21 +3,52 @@ package dev.spring.rpm;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Util;
 
-/** Seasonal pieces drifting behind the content: shaded 2D sprites with a soft shadow. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** Seasonal pieces drifting behind the content on three depths, shaded so they look rounded. */
 final class Particles {
-    // o = darker edge, x = body, + = light side or vein
-    private static final String[] SNOW = {
-            "....+....", "..x.x.x..", "...xxx...", ".x..x..x.", "+xxx+xxx+",
-            ".x..x..x.", "...xxx...", "..x.x.x..", "....o...."};
-    private static final String[] LEAF = {
-            "......oo.", "....oxx+o", "..oxxx+xo", ".oxxx+xxo", ".oxx+xxxo",
-            "oxx+xxxo.", "ox+xxxo..", "o+oooo...", "+........"};
-    private static final String[] MAPLE = {
-            ".....+.....", "....x+x....", "..o.x+x.o..", "..xxx+xxx..", "x..xx+xx..x",
-            "xxx.x+x.xxx", ".xxxx+xxxx.", "oxx+++++xxo", "..oxx+xxo..", ".....o.....", ".....o....."};
-    private static final String[] FLUFF = {
-            "...o.o...", ".o.....o.", "...ooo...", "o.ox++o.o", "..ox+xo..",
-            "o.oxxxo.o", "...ooo...", ".o.....o.", "...o.o..."};
+    /** A horizontal strip of one tone: 0 rim, 1 shade, 2 body, 3 light, 4 vein or sparkle. */
+    private record Run(int x, int y, int length, int tone) {}
+
+    private static final List<Run> SNOW = shape(
+            "......+......", "....#.+.#....", ".....#+#.....", ".#....+....#.", "..#...+...#..",
+            ".##.#.+.#.##.", "+++++++++++++", ".##.#.+.#.##.", "..#...+...#..", ".#....+....#.",
+            ".....#+#.....", "....#.+.#....", "......+......");
+    private static final List<Run> LEAF = shape(
+            ".........####", "......######+", "....######+##", "...######+###", "..#####++####",
+            ".#####+#+###.", ".####+###+##.", "####+#####...", "###+##+###...", "##+######....",
+            "#+######.....", "+..###.......", "+............");
+    private static final List<Run> MAPLE = shape(
+            "......#......", ".....###.....", ".....#+#.....", "..#.##+##.#..", "..####+####..",
+            "#..###+###..#", "###.##+##.###", "######+######", ".##+++++++##.", "###+##+##+###",
+            "..####+####..", "......+......", "......+......");
+    private static final List<Run> FLUFF = shape(
+            "....#...#....", ".#....#....#.", "...#.....#...", "....##+#.....", "#..#++++##..#",
+            "...#+++++#...", ".#.+++++++.#.", "...#+++++#...", "#..##+++#..#.", ".....#+##....",
+            "...#.....#...", ".#....#....#.", "....#...#....");
+
+    /** Turns a mask into strips once, choosing each pixel's tone as if lit from the top left. */
+    private static List<Run> shape(String... rows) {
+        int size = rows.length;
+        List<Run> runs = new ArrayList<>();
+        for (int y = 0; y < size; y++) {
+            int start = 0, previous = -1;
+            for (int x = 0; x <= size; x++) {
+                int tone = -1;
+                if (x < size && rows[y].charAt(x) != '.') {
+                    boolean rim = y == size - 1 || x == size - 1
+                            || rows[y + 1].charAt(x) == '.' || rows[y].charAt(x + 1) == '.';
+                    tone = rows[y].charAt(x) == '+' ? 4 : rim ? 0 : x + y < size - 3 ? 3 : x + y > size + 2 ? 1 : 2;
+                }
+                if (tone == previous) continue;
+                if (previous >= 0) runs.add(new Run(start - size / 2, y - size / 2, x - start, previous));
+                start = x;
+                previous = tone;
+            }
+        }
+        return runs;
+    }
 
     static boolean handles(int theme) {
         return theme == 1 || theme == 2 || theme == 4 || theme == 6 || theme == 7;
@@ -27,34 +58,50 @@ final class Particles {
         int width = x2 - x1, height = y2 - y1;
         if (width < 60 || height < 60) return;
         double seconds = Util.getMillis() / 1000.0;
-        int count = Math.clamp(width * height / 9000, 5, 14);
-        for (int i = 0; i < count; i++) {
-            // one lane per piece keeps them spread evenly; speed and sway differ
-            double lane = (i + 0.5) / count;
-            double travel = (seconds * (9 + i * 7 % 6) / height + i * 0.618) % 1;
-            if (theme == 7) travel = 1 - travel;
-            double sway = Math.sin(seconds * (0.7 + i % 3 * 0.2) + i * 2.1);
-            float x = (float) (x1 + 16 + lane * (width - 32) + sway * 8);
-            float y = (float) (y1 + 10 + travel * (height - 20));
-            // fades in and out, so nothing pops up or crosses the border
-            double fade = Math.min(1, Math.min(travel, 1 - travel) * 8);
-            float angle = theme == 6 ? 0 : (float) (sway * 0.5 + (theme == 1 ? seconds * 0.3 + i : 0));
-            g.pose().pushMatrix();
-            g.pose().translate(Math.clamp(x, x1 + 9, x2 - 9), y);
-            g.pose().rotate(angle);
-            switch (theme) {
-                case 1 -> sprite(g, SNOW, 0x9CC8EA, 0xDDF0FF, 0xFFFFFF, fade);
-                case 2 -> sprite(g, LEAF, 0x2F7D32, 0x55B947, 0xA8E66B, fade);
-                case 4 -> sprite(g, MAPLE, i % 2 == 0 ? 0x8E2F12 : 0x9A5A0E, i % 2 == 0 ? 0xD9581E : 0xE8A02E,
-                        0xF8CE6A, fade);
-                case 6 -> sprite(g, FLUFF, 0xF2F6EE, 0xFFFFFF, 0xFFFFFF, fade * 0.8);
-                default -> {
-                    Ui.disc(g, 0, 0, 5, alpha(0x00E5FF, 22 * fade));
-                    Ui.disc(g, 0, 0, 2, alpha(0x00E5FF, 90 * fade));
-                    g.fill(0, 0, 1, 1, alpha(0xE6FBFF, 200 * fade));
-                }
+        int count = Math.clamp(width * height / 4200, 10, 34);
+        // far pieces first, so near ones pass in front of them
+        for (int depth = 0; depth < 3; depth++) {
+            float scale = 0.65f + depth * 0.33f;
+            double strength = 0.5 + depth * 0.22;
+            for (int i = depth; i < count; i += 3) {
+                double lane = (i * 0.618034) % 1;
+                double travel = (seconds * (7 + depth * 5 + i % 4) / height + i * 0.381966) % 1;
+                if (theme == 7) travel = 1 - travel;
+                double sway = Math.sin(seconds * (0.6 + i % 3 * 0.2) + i * 2.1);
+                float x = (float) (x1 + 18 + lane * (width - 36) + sway * (5 + depth * 3));
+                float y = (float) (y1 + 11 + travel * (height - 22));
+                double fade = Math.min(1, Math.min(travel, 1 - travel) * 8) * strength;
+                float angle = (float) (sway * 0.6 + (theme == 1 ? seconds * 0.4 + i : 0));
+                g.pose().pushMatrix();
+                g.pose().translate(Math.clamp(x, x1 + 11, x2 - 11), y);
+                g.pose().rotate(angle);
+                g.pose().scale(scale, scale);
+                piece(g, theme, i, fade, seconds);
+                g.pose().popMatrix();
             }
-            g.pose().popMatrix();
+        }
+    }
+
+    private static void piece(GuiGraphicsExtractor g, int theme, int i, double fade, double seconds) {
+        // a leaf turning over looks narrower for a moment
+        if (theme == 2 || theme == 4) {
+            g.pose().scale((float) (0.55 + 0.45 * Math.abs(Math.cos(seconds * 1.1 + i))), 1f);
+        }
+        switch (theme) {
+            case 1 -> paint(g, SNOW, fade, 0x7FB4E0, 0xB8DCF8, 0xDDF0FF, 0xFFFFFF, 0xFFFFFF);
+            case 2 -> paint(g, LEAF, fade, 0x1F5C24, 0x2F8A34, 0x49AE3E, 0x86D85A, 0xC6F08A);
+            case 4 -> {
+                if (i % 3 == 0) paint(g, MAPLE, fade, 0x6E1D0C, 0x9E2E12, 0xC9451A, 0xEC7030, 0xF6B45A);
+                else if (i % 3 == 1) paint(g, MAPLE, fade, 0x8A4A08, 0xB86A0C, 0xE39418, 0xF7BC3C, 0xFFE08A);
+                else paint(g, MAPLE, fade, 0x7A3010, 0xAA4A14, 0xD9661C, 0xF29238, 0xFFC978);
+            }
+            case 6 -> paint(g, FLUFF, fade * 0.85, 0xE4ECDC, 0xF0F5EA, 0xF8FBF4, 0xFFFFFF, 0xFFFFFF);
+            default -> {
+                Ui.disc(g, 0, 0, 7, alpha(0x00E5FF, 20 * fade));
+                Ui.disc(g, 0, 0, 4, alpha(0x00E5FF, 55 * fade));
+                Ui.disc(g, 0, 0, 2, alpha(0x7FF4FF, 170 * fade));
+                g.fill(-1, -1, 0, 0, alpha(0xFFFFFF, 230 * fade));
+            }
         }
     }
 
@@ -62,23 +109,11 @@ final class Particles {
         return (int) Math.clamp(value, 0.0, 255.0) << 24 | rgb;
     }
 
-    /** Draws the picture centred on the origin, its shadow first. */
-    private static void sprite(GuiGraphicsExtractor g, String[] rows, int edge, int body, int light, double fade) {
-        int half = rows.length / 2;
-        for (int pass = 0; pass < 2; pass++) {
-            for (int row = 0; row < rows.length; row++) {
-                for (int col = 0; col < rows[row].length(); col++) {
-                    char c = rows[row].charAt(col);
-                    if (c == '.') continue;
-                    int x = col - half, y = row - half;
-                    if (pass == 0) {
-                        g.fill(x + 2, y + 2, x + 3, y + 3, alpha(0x000000, 55 * fade));
-                    } else {
-                        int rgb = c == 'o' ? edge : c == 'x' ? body : light;
-                        g.fill(x, y, x + 1, y + 1, alpha(rgb, 215 * fade));
-                    }
-                }
-            }
+    private static void paint(GuiGraphicsExtractor g, List<Run> shape, double fade, int... tones) {
+        int shadow = alpha(0x000000, 60 * fade);
+        for (Run run : shape) g.fill(run.x() + 2, run.y() + 2, run.x() + run.length() + 2, run.y() + 3, shadow);
+        for (Run run : shape) {
+            g.fill(run.x(), run.y(), run.x() + run.length(), run.y() + 1, alpha(tones[run.tone()], 235 * fade));
         }
     }
 }

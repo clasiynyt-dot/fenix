@@ -93,6 +93,7 @@ public class PackScreen extends Screen {
 
     /* Layout: the window and a separate category panel docked left, top, bottom or right of it. */
     private static final int SIDE = 104;
+    private static final int TITLE = 26;
     private static final String[] DOCKS = {"слева", "сверху", "снизу", "справа"};
     private final float[] anim = new float[8];
     private final float[] goal = new float[8];
@@ -102,9 +103,9 @@ public class PackScreen extends Screen {
     private int dock() { return Math.floorMod(config.dock, 4); }
     private boolean vertical() { return dock() == 0 || dock() == 3; }
     private int goalWidth() { return vertical() ? Math.min(width - SIDE - 14, 500) : Math.min(width - 8, 600); }
-    private int goalHeight() { return Math.min(height - (vertical() ? 32 : 62), 290); }
+    private int goalHeight() { return Math.min(height - (vertical() ? 56 : 86), 290); }
     private int blockWidth() { return goalWidth() + (vertical() ? SIDE + 6 : 0); }
-    private int blockHeight() { return goalHeight() + 24 + (vertical() ? 0 : 30); }
+    private int blockHeight() { return goalHeight() + 24 + (vertical() ? 0 : 30) + TITLE; }
 
     /** Moves the window and the category panel a step towards their places. */
     private void animate() {
@@ -114,13 +115,13 @@ public class PackScreen extends Screen {
         int by = roomY + Math.clamp(config.offsetY, -roomY, roomY);
         int w = goalWidth(), h = goalHeight();
         int x = bx + (dock() == 0 ? SIDE + 6 : 0);
-        int y = by + (dock() == 1 ? 30 : 0);
+        int y = by + TITLE + (dock() == 1 ? 30 : 0);
         goal[0] = x;
         goal[1] = y;
         goal[2] = w;
         goal[3] = h;
         goal[4] = dock() == 0 ? bx : dock() == 3 ? x + w + 6 : x;
-        goal[5] = dock() == 1 ? by : dock() == 2 ? y + h + 26 : y;
+        goal[5] = dock() == 1 ? by + TITLE : dock() == 2 ? y + h + 26 : y;
         goal[6] = vertical() ? SIDE : w;
         goal[7] = vertical() ? h : 24;
         if (movingSide) {
@@ -480,7 +481,7 @@ public class PackScreen extends Screen {
         // title pill: hold it to move everything
         Ui.round(g, left() + 5, top() + 4, left() + 75, top() + 22, 0x60FFFFFF);
         Ui.round(g, left() + 6, top() + 5, left() + 74, top() + 21, 0xF0222838);
-        g.text(font, "skins", left() + 16, top() + 9, 0xFFFFFFFF, false);
+        g.text(font, Lang.t("Мои паки"), left() + 16, top() + 9, 0xFFFFFFFF, false);
         button(g, left() + 79, top() + 5, left() + 95, 16, t.item(), "◐");
         button(g, left() + 99, top() + 5, left() + 115, 16, t.item(), "⚙");
 
@@ -548,6 +549,7 @@ public class PackScreen extends Screen {
         if (!cross) preview(g, t);
         headerButtons(g, t);
         drawSide(g, t);
+        logo(g);
         ThemeArt.transition(g, left(), top(), right(), bottom());
         button(g, left() + 4, bottom() + 5, left() + 64, 16, t.item(), "‹ Назад");
         button(g, right() - 172, bottom() + 5, right() - 108, 16, t.item(), "Сбросить");
@@ -711,6 +713,29 @@ public class PackScreen extends Screen {
             }
         }
         apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+    }
+
+    /** Blocky title in the manner of the game's own logo: dark outline, depth below, lit letters. */
+    private void logo(GuiGraphicsExtractor g) {
+        String text = "AURORA PACK";
+        int textWidth = font.width(text);
+        g.pose().pushMatrix();
+        g.pose().translate(left() + panelWidth() / 2f - textWidth, top() - (dock() == 1 ? 30 : 0) - 23);
+        g.pose().scale(2f, 2f);
+        for (int depth = 3; depth >= 1; depth--) {
+            g.pose().pushMatrix();
+            g.pose().translate(0, depth * 0.5f);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) g.text(font, text, dx, dy, 0xFF14141A, false);
+            }
+            g.text(font, text, 0, 0, 0xFF55565E, false);
+            g.pose().popMatrix();
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) g.text(font, text, dx, dy, 0xFF14141A, false);
+        }
+        g.text(font, text, 0, 0, 0xFFE9EAF0, false);
+        g.pose().popMatrix();
     }
 
     private void headerButtons(GuiGraphicsExtractor g, Theme t) {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "rpm",
   "version": "${version}",
-  "name": "skins",
+  "name": "Aurora Pack",
   "environment": "client",
   "mixins": ["rpm.mixins.json"],
   "entrypoints": { "client": ["dev.spring.rpm.RpmClient"] },

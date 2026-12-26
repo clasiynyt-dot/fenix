@@ -39,7 +39,7 @@ final class Lang {
             Зеркало: ВЫКЛ=Mirror: OFF|Сохранить и надеть=Save and apply|Отмена=Undo|Очистить=Clear|Талисман=Totem|\
             Меч=Sword|Булава=Mace|Золотое яблоко=Golden apple|Перка=Pearl|Нагрудник=Chestplate|\
             ЛКМ рисовать, ПКМ стереть, Ctrl+Z отмена=Left draws, right erases, Ctrl+Z undoes|\
-            Новая категория=New category|Весенняя=Spring|Неоновая=Neon|Сменено без загрузки=Changed without loading|Паков с обычной загрузкой: =Packs loaded the normal way: |\
+            Новая категория=New category|Мои паки=My packs|Весенняя=Spring|Неоновая=Neon|Сменено без загрузки=Changed without loading|Паков с обычной загрузкой: =Packs loaded the normal way: |\
             Мгновенная смена не сработала=Instant change failed|Добавить свой ресурспак в мод=Add your own resource pack|\
             ⇩ Перетащи сюда ZIP-файл=⇩ Drop a ZIP file here|Или нажми на пак из папки:=Or click a pack from the folder:|\
             Новых паков в папке нет=No new packs in the folder|Открыть папку=Open folder|Файл для друга=Friend file|\
