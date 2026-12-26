@@ -48,6 +48,8 @@ public class Config {
     public int language;
     /** Index in Palette, 0 keeps the theme colours. */
     public int color;
+    /** Sword pack shown without a reload, or empty. */
+    public String instantSword = "";
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;

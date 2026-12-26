@@ -955,7 +955,18 @@ public class PackScreen extends Screen {
         java.util.Collections.swap(config.packs, a, b);
     }
 
-    private void apply(List<String> chosen) {
+    private void apply(List<String> wanted) {
+        // the last selected sword pack that allows it is painted in place instead of being loaded
+        List<String> chosen = new ArrayList<>(wanted);
+        String sword = "";
+        for (Config.Entry e : config.packs) {
+            if (e.category == 2 && chosen.contains(e.id()) && InstantSword.supports(e.file)) {
+                chosen.remove(e.id());
+                sword = e.file;
+            }
+        }
+        boolean swordChanged = !sword.equals(config.instantSword);
+        config.instantSword = sword;
         PackRepository repo = minecraft.getResourcePackRepository();
         repo.reload();
         List<String> selected = new ArrayList<>(repo.getSelectedIds());
@@ -974,6 +985,12 @@ public class PackScreen extends Screen {
         }
         repo.setSelected(selected);
         minecraft.options.updateResourcePacks(repo);
+        if (swordChanged || !sword.isEmpty()) {
+            boolean done = InstantSword.use(sword);
+            status = done ? "Меч сменён без загрузки" : "Мгновенная смена меча не сработала";
+            notice = "✔ " + status;
+            notifiedAt = Util.getMillis();
+        }
     }
 
     /** Adds packs from the resourcepacks folder that are not in the library yet to the open category. */

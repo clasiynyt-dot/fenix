@@ -27,6 +27,7 @@ public class RpmClient implements ClientModInitializer {
         Palette.apply(config);
         Crosshairs.register(config);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            InstantSword.tick(config);
             while (open.consumeClick()) client.gui.setScreen(new PackScreen(config));
         });
     }
