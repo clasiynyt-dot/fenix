@@ -62,6 +62,12 @@ public class PackScreen extends Screen {
     /** Tab inside the open category; empty means "all". */
     private String tab = "";
     private boolean picking;
+    private boolean movingWindow;
+    private double grabX;
+    private double grabY;
+    private Config.Entry dragEntry;
+    private boolean dragging;
+    private final Map<Config.Entry, float[]> places = new HashMap<>();
     private long pressedAt;
     private double pressX;
     private double pressY;
@@ -81,12 +87,16 @@ public class PackScreen extends Screen {
     }
 
     private int panelWidth() { return Math.min(width - 8, 600); }
-    private int panelHeight() { return Math.min(height - 8, 300); }
-    private int left() { return (width - panelWidth()) / 2; }
+    private int panelHeight() { return Math.min(height - 32, 290); }
+    private int left() {
+        int room = Math.max(0, (width - panelWidth()) / 2);
+        return room + Math.clamp(config.offsetX, -room, room);
+    }
     private int right() { return left() + panelWidth(); }
     private int top() {
         float shown = closing == 0 ? Ui.ease(opened, 220) : 1 - Ui.ease(closing, 160);
-        return (height - panelHeight()) / 2 + Math.round((1 - shown) * height);
+        int room = Math.max(0, (height - panelHeight() - 24) / 2);
+        return room + Math.clamp(config.offsetY, -room, room) + Math.round((1 - shown) * height);
     }
     private int bottom() { return top() + panelHeight(); }
     private int sideWidth() { return panelWidth() >= 440 ? 130 : 110; }
@@ -291,8 +301,9 @@ public class PackScreen extends Screen {
         ThemeArt.use(theme());
         Theme t = THEMES[theme()];
         Backdrop.draw(g, width, height, closing == 0 ? Ui.ease(opened, 300) : 1 - Ui.ease(closing, 160));
-        window(g, left(), mainRight());
-        window(g, mainRight() + 8, right());
+        window(g, left(), right());
+        g.fill(left() + 101, top() + 24, left() + 102, bottom() - 10, 0x50FFFFFF);
+        g.fill(mainRight() + 5, top() + 10, mainRight() + 6, bottom() - 10, 0x50FFFFFF);
         if (picking) {
             drawPicker(g);
             return;
@@ -307,14 +318,21 @@ public class PackScreen extends Screen {
             g.text(font, tabs()[i], bx + 5, by + 3, t.text(), false);
         }
 
-        g.text(font, "Мои паки", left() + 8, top() + 9, t.text(), false);
+        // title pill: hold it to move the whole window
+        Ui.round(g, left() - 5, top() + 2, left() + 81, top() + 21, 0x50FFFFFF);
+        Ui.round(g, left() - 4, top() + 3, left() + 80, top() + 20, t.item());
+        g.text(font, "Мои паки", left() + 10, top() + 8, t.text(), false);
         button(g, left() + 82, top() + 5, left() + 98, 16, t.item(), "◐");
 
         sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - sideRows()));
         for (int row = 0; row < sideRows() && sideScroll + row < sideCount(); row++) {
             int i = sideScroll + row;
             int y = sideTop() + row * 13;
-            if (i == category) Ui.round(g, left() + 4, y, left() + 98, y + 12, t.accent());
+            if (i == category) {
+                // the chosen pill sticks out past the divider
+                Ui.round(g, left() - 3, y - 1, left() + 109, y + 13, 0x70FFFFFF);
+                Ui.round(g, left() - 2, y, left() + 108, y + 12, t.accent() | 0xC0000000);
+            }
             else if (in(mouseX, mouseY, left() + 4, y, left() + 98, 12)) {
                 Ui.round(g, left() + 4, y, left() + 98, y + 12, t.item());
             }
@@ -331,12 +349,13 @@ public class PackScreen extends Screen {
 
         List<Config.Entry> list = shown();
         int page = columns() * gridRows();
+        Config.Entry flying = null;
         // tile 0 is the vanilla look, then the packs, then the "add" tile
         for (int i = 0; i < page && scroll * columns() + i <= list.size() + 1; i++) {
             int index = scroll * columns() + i;
             int rise = Math.round((1 - Ui.ease(switched + i * 20L, 220)) * 10);
             int x = tileX(i), y = tileY(i) + rise;
-            boolean over = in(mouseX, mouseY, x, tileY(i), x + 52, 56);
+            boolean over = dragEntry == null && in(mouseX, mouseY, x, tileY(i), x + 52, 56);
             if (index == list.size() + 1) {
                 for (int d = 4; d < 48; d += 8) {
                     g.fill(x + d, y, x + d + 4, y + 1, t.text());
@@ -348,39 +367,27 @@ public class PackScreen extends Screen {
                 centered(g, "+ Свой", x + 26, y + 24, 48, t.text());
                 continue;
             }
-            Config.Entry e = index == 0 ? null : list.get(index - 1);
-            boolean active = e == null ? shownSelected == 0 : e.selected;
-            if (over) y -= 1;
-            if (active) Ui.glow(g, x, y, x + 52, y + 56, t.accent() & 0xFFFFFF);
-            else if (over) Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
-            Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
-            Ui.round(g, x, y, x + 52, y + 56, active ? t.panel() : t.item());
-            if (active) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x90FFFFFF);
-            if (over) ThemeArt.sheen(g, x, y, x + 52, y + 56);
-            if (e == null) {
-                ItemStack icon = category < CATEGORIES.length ? icons[category] : customIcon;
-                g.pose().pushMatrix();
-                g.pose().translate(x + 10, y + 8);
-                g.pose().scale(2f, 2f);
-                g.item(icon, 0, 0);
-                g.pose().popMatrix();
-                centered(g, "Стандарт", x + 26, y + 45, 50, t.text());
-            } else {
-                Previews.Preview p = Previews.get(e.file, e.category);
-                if (p.icon() != null) {
-                    icon(g, p, x + 10, y + 8);
-                } else {
-                    centered(g, "?", x + 26, y + 20, 48, t.text());
-                }
-                centered(g, title(e), x + 26, y + 45, 48, t.text());
+            if (index == 0) {
+                tile(g, t, null, x, y, over);
+                continue;
             }
-            if (active) g.text(font, "✔", x + 43, y + 2, 0xFFFFFFFF, false);
-            if (over && e != null) {
-                Ui.round(g, x, y, x + 52, y + 12, 0xC0000000);
-                g.text(font, "⇄", x + 3, y + 2, 0xFFFFFFFF, false);
-                g.text(font, "◀", x + 23, y + 2, 0xFFFFFFFF, false);
-                g.text(font, "✕", x + 43, y + 2, 0xFFFFFFFF, false);
+            Config.Entry e = list.get(index - 1);
+            // every pack glides from where it was to its new cell
+            float[] at = places.computeIfAbsent(e, k -> new float[] {x - gridLeft(), y - top()});
+            at[0] += (x - gridLeft() - at[0]) * 0.3f;
+            at[1] += (y - top() - at[1]) * 0.3f;
+            if (dragging && e == dragEntry) {
+                flying = e;
+                Ui.round(g, x, tileY(i), x + 52, tileY(i) + 56, 0x30FFFFFF);
+                continue;
             }
+            tile(g, t, e, gridLeft() + Math.round(at[0]), top() + Math.round(at[1]), over);
+        }
+        if (flying != null) {
+            int x = mouseX - 26, y = mouseY - 28;
+            Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
+            tile(g, t, flying, x, y, false);
+            places.put(flying, new float[] {x - gridLeft(), y - top()});
         }
         int rows = (list.size() + 2 + columns() - 1) / columns();
         if (rows > gridRows()) {
@@ -393,8 +400,10 @@ public class PackScreen extends Screen {
         g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
         preview(g, t);
-        ThemeArt.transition(g, left(), top(), mainRight(), bottom());
-        ThemeArt.transition(g, mainRight() + 8, top(), right(), bottom());
+        ThemeArt.transition(g, left(), top(), right(), bottom());
+        button(g, left() + 4, bottom() + 5, left() + 64, 16, t.item(), "‹ Назад");
+        button(g, right() - 172, bottom() + 5, right() - 108, 16, t.item(), "Сбросить");
+        button(g, right() - 102, bottom() + 5, right() - 4, 16, t.accent(), "Применить");
 
         if (notifiedAt != 0 && Util.getMillis() - notifiedAt < 8000) {
             int w = font.width(notice) + 20;
@@ -402,6 +411,113 @@ public class PackScreen extends Screen {
             int drop = Math.round((1 - Ui.ease(notifiedAt, 250)) * -20);
             Ui.round(g, x, top() + 6 + drop, x + w, top() + 24 + drop, 0xF02E9E4F);
             g.text(font, notice, x + 10, top() + 11 + drop, 0xFFFFFFFF, false);
+        }
+    }
+
+    private void tile(GuiGraphicsExtractor g, Theme t, Config.Entry e, int x, int y, boolean over) {
+        boolean active = e == null ? shownSelected == 0 : e.selected;
+        if (over) y -= 1;
+        if (active) Ui.glow(g, x, y, x + 52, y + 56, t.accent() & 0xFFFFFF);
+        else if (over) Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
+        Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
+        Ui.round(g, x, y, x + 52, y + 56, active ? t.panel() : t.item());
+        if (active) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x90FFFFFF);
+        if (over) ThemeArt.sheen(g, x, y, x + 52, y + 56);
+        if (e == null) {
+            ItemStack icon = category < CATEGORIES.length ? icons[category] : customIcon;
+            g.pose().pushMatrix();
+            g.pose().translate(x + 10, y + 8);
+            g.pose().scale(2f, 2f);
+            g.item(icon, 0, 0);
+            g.pose().popMatrix();
+            centered(g, "Стандарт", x + 26, y + 45, 50, t.text());
+        } else {
+            Previews.Preview p = Previews.get(e.file, e.category);
+            if (p.icon() != null) {
+                icon(g, p, x + 10, y + 8);
+            } else {
+                centered(g, "?", x + 26, y + 20, 48, t.text());
+            }
+            centered(g, title(e), x + 26, y + 45, 48, t.text());
+        }
+        if (active) g.text(font, "✔", x + 43, y + 2, 0xFFFFFFFF, false);
+        if (over && e != null) {
+            Ui.round(g, x, y, x + 52, y + 12, 0xC0000000);
+            g.text(font, "⇄", x + 3, y + 2, 0xFFFFFFFF, false);
+            g.text(font, "◀", x + 23, y + 2, 0xFFFFFFFF, false);
+            g.text(font, "✕", x + 43, y + 2, 0xFFFFFFFF, false);
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double x = event.x(), y = event.y();
+        if (movingWindow) {
+            int roomX = Math.max(0, (width - panelWidth()) / 2);
+            int roomY = Math.max(0, (height - panelHeight() - 24) / 2);
+            config.offsetX = Math.clamp((int) (x - grabX), -roomX, roomX);
+            config.offsetY = Math.clamp((int) (y - grabY), -roomY, roomY);
+            return true;
+        }
+        if (dragEntry != null) {
+            if (Math.abs(x - pressX) + Math.abs(y - pressY) > 4) dragging = true;
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (movingWindow) {
+            movingWindow = false;
+            config.save();
+            return true;
+        }
+        if (dragEntry == null) return super.mouseReleased(event);
+        Config.Entry e = dragEntry;
+        dragEntry = null;
+        if (dragging) {
+            dragging = false;
+            drop(e, event.x(), event.y());
+        } else {
+            e.selected = !e.selected;
+            focus = e;
+        }
+        config.save();
+        return true;
+    }
+
+    /** Onto a category or tab moves the pack there, onto another tile reorders. */
+    private void drop(Config.Entry e, double x, double y) {
+        for (int row = 0; row < sideRows() && sideScroll + row < sideCount(); row++) {
+            int i = sideScroll + row;
+            if (i < crosshairRow() && in(x, y, left() + 4, sideTop() + row * 13, left() + 98, 12)) {
+                e.category = i;
+                e.sub = "";
+                status = "Перенесён: " + categoryName(i);
+                return;
+            }
+        }
+        for (int i = 0; i < tabs().length; i++) {
+            int[] r = tabBox(i);
+            int bx = gridLeft() + r[0];
+            if (in(x, y, bx, top() + r[1], bx + r[2], 13)) {
+                e.sub = i == 0 ? "" : tabs()[i];
+                status = "Перенесён: " + tabs()[i];
+                return;
+            }
+        }
+        List<Config.Entry> list = shown();
+        for (int i = 0; i < columns() * gridRows() && scroll * columns() + i <= list.size() + 1; i++) {
+            if (!in(x, y, tileX(i), tileY(i), tileX(i) + 52, 56)) continue;
+            int index = Math.clamp(scroll * columns() + i - 1, 0, list.size() - 1);
+            Config.Entry target = list.get(index);
+            if (target == e) return;
+            int to = config.packs.indexOf(target);
+            config.packs.remove(e);
+            config.packs.add(to, e);
+            status = "Порядок изменён: дальше в списке — выше приоритет";
+            return;
         }
     }
 
@@ -436,8 +552,6 @@ public class PackScreen extends Screen {
         }
         button(g, x2 - 34, top() + 4, x2 - 18, 14, t.item(), "⇪");
         button(g, x2 - 16, top() + 4, x2, 14, t.item(), "⌨");
-        button(g, x1, bottom() - 42, x2, 20, t.accent(), "Применить");
-        button(g, x1, bottom() - 19, x2, 14, t.item(), "Сбросить");
     }
 
     @Override
@@ -454,6 +568,12 @@ public class PackScreen extends Screen {
         pressY = y;
         if (picking) {
             clickPicker(x, y);
+            return true;
+        }
+        if (in(x, y, left() - 4, top() + 3, left() + 80, 17)) {
+            movingWindow = true;
+            grabX = x - config.offsetX;
+            grabY = y - config.offsetY;
             return true;
         }
         if (in(x, y, left() + 82, top() + 5, left() + 98, 16)) {
@@ -534,8 +654,9 @@ public class PackScreen extends Screen {
             } else if (controls && x >= tx + 18 && x < tx + 34) {
                 moveUp(list, index - 1);
             } else {
-                e.selected = !e.selected;
-                focus = e;
+                // selected on release, unless the tile gets dragged
+                dragEntry = e;
+                return true;
             }
             config.save();
             return true;
@@ -549,9 +670,13 @@ public class PackScreen extends Screen {
             share();
             return true;
         }
-        if (in(x, y, x1, bottom() - 42, x2, 20)) {
+        if (in(x, y, left() + 4, bottom() + 5, left() + 64, 16)) {
+            onClose();
+            return true;
+        }
+        if (in(x, y, right() - 102, bottom() + 5, right() - 4, 16)) {
             apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
-        } else if (in(x, y, x1, bottom() - 19, x2, 14)) {
+        } else if (in(x, y, right() - 172, bottom() + 5, right() - 108, 16)) {
             config.packs.forEach(e -> e.selected = false);
             apply(List.of());
         } else {

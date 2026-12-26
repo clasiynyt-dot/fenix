@@ -11,8 +11,8 @@ final class Ui {
     static void round(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
         int rows = Math.min(corner.length, (y2 - y1) / 2);
         for (int i = 0; i < rows; i++) {
-            g.fill(x1 + corner[i], y1 + i, x2 - corner[i], y1 + i + 1, color);
-            g.fill(x1 + corner[i], y2 - i - 1, x2 - corner[i], y2 - i, color);
+            g.fill(x1 + Math.min(corner[i], (x2 - x1) / 3), y1 + i, x2 - Math.min(corner[i], (x2 - x1) / 3), y1 + i + 1, color);
+            g.fill(x1 + Math.min(corner[i], (x2 - x1) / 3), y2 - i - 1, x2 - Math.min(corner[i], (x2 - x1) / 3), y2 - i, color);
         }
         g.fill(x1, y1 + rows, x2, y2 - rows, color);
     }

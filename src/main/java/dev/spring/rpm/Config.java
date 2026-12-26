@@ -39,6 +39,9 @@ public class Config {
     public int layout;
     /** Hash of the shared library already unpacked. */
     public int bundle;
+    /** Where the window was dragged to, from the screen centre. */
+    public int offsetX;
+    public int offsetY;
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;

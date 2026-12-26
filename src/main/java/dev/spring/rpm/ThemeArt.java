@@ -7,7 +7,7 @@ import net.minecraft.util.Util;
 final class ThemeArt {
     // glass, winter, summer, spring, autumn, halloween
     private static final int[][] SHAPES = {
-            {5, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {8, 5, 4, 3, 2, 1, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
+            {10, 7, 5, 4, 3, 2, 2, 1, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {8, 5, 4, 3, 2, 1, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
     static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0xB0FF9EC4, 0xB0E8B64C, 0xB0A96BFF};
 
     private static int current = -1;
