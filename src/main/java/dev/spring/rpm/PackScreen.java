@@ -1,6 +1,7 @@
 package dev.spring.rpm;
 
 import com.google.gson.Gson;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import org.slf4j.LoggerFactory;
@@ -86,7 +87,7 @@ public class PackScreen extends Screen {
     String status = "Перетащите ZIP в окно игры";
 
     public PackScreen(Config config) {
-        super(Component.literal("Resource Pack Manager"));
+        super(Component.literal("skins"));
         this.config = config;
     }
 
@@ -479,7 +480,7 @@ public class PackScreen extends Screen {
         // title pill: hold it to move everything
         Ui.round(g, left() + 5, top() + 4, left() + 75, top() + 22, 0x60FFFFFF);
         Ui.round(g, left() + 6, top() + 5, left() + 74, top() + 21, 0xF0222838);
-        g.text(font, "Мои паки", left() + 16, top() + 9, 0xFFFFFFFF, false);
+        g.text(font, "skins", left() + 16, top() + 9, 0xFFFFFFFF, false);
         button(g, left() + 79, top() + 5, left() + 95, 16, t.item(), "◐");
 
         search.visible = cross;
@@ -920,6 +921,10 @@ public class PackScreen extends Screen {
         status = available.size() == chosen.size() ? "Применено паков: " + available.size() : "Часть файлов не найдена";
         notice = chosen.isEmpty() ? "✔ Паки сброшены" : "✔ " + status;
         notifiedAt = available.size() == chosen.size() ? Util.getMillis() : 0;
+        // the loading screen itself is hidden by the Remove Reloading Screen mod
+        if (!FabricLoader.getInstance().isModLoaded("rrls")) {
+            status = "Чтобы убрать экран загрузки, поставь мод rrls";
+        }
         repo.setSelected(selected);
         minecraft.options.updateResourcePacks(repo);
     }

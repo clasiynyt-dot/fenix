@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "rpm",
   "version": "${version}",
-  "name": "Resource Pack Manager",
+  "name": "skins",
   "environment": "client",
   "entrypoints": { "client": ["dev.spring.rpm.RpmClient"] },
   "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }

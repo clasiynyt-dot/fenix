@@ -19,7 +19,7 @@ import java.util.zip.ZipOutputStream;
 
 /** Makes a copy of the mod with the library inside, and unpacks such a copy on the friend's computer. */
 final class Share {
-    static final String FILE = "resource-pack-manager-friend.jar";
+    static final String FILE = "skins-friend.jar";
 
     private static ModContainer mod() {
         return FabricLoader.getInstance().getModContainer("rpm").orElseThrow();
