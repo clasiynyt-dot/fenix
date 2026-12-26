@@ -5,10 +5,10 @@ import net.minecraft.util.Util;
 
 /** What makes each theme its own: shape, rim colour, light, frame and the change-over effect. */
 final class ThemeArt {
-    // glass, winter, summer, spring, autumn, halloween
+    // glass, winter, summer, black-grey, autumn, halloween
     private static final int[][] SHAPES = {
-            {6, 4, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {8, 5, 4, 3, 2, 1, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
-    static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0xB0FF9EC4, 0xB0E8B64C, 0xB0A96BFF};
+            {6, 4, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {2, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
+    static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0x90808088, 0xB0E8B64C, 0xB0A96BFF};
 
     private static int current = -1;
     private static int previous = -1;
@@ -93,20 +93,15 @@ final class ThemeArt {
                 light(g, x1 + w / 2, y2 - r, r, 0xFFC257, 8);
                 edges(g, x1, y1, x2, y2, 1, 0x80FFF0B0);
             }
-            case 3 -> { // spring: soft blooms and a vine swaying along the top
-                light(g, x1 + r, y2 - r, r, 0xFF9CC5, 10);
-                light(g, x2 - r, y1 + r, r, 0xA8E890, 10);
-                for (int x = x1 + 12, i = 0; x < x2 - 12; x += 3, i++) {
-                    int y = y1 + 2 + (int) (Math.sin(i / 3.0 + ms / 1400.0) * 1.5);
-                    g.fill(x, y, x + 3, y + 1, 0xC05E9E4C);
-                    if (i % 7 == 3) g.fill(x, y + 1, x + 2, y + 3, 0xC07FC266);
-                    if (i % 17 == 8) {
-                        star(g, x, y, 2, 0xE0F58DB8);
-                        g.fill(x - 1, y - 1, x + 2, y + 2, 0xFFFFD6E6);
-                        g.fill(x, y, x + 1, y + 1, 0xFFFFC233);
-                    }
+            case 3 -> { // black and grey: brushed metal lines and a slow silver glint
+                light(g, x1 + w / 2, y1 + r, r, 0x9A9AA4, 6);
+                for (int y = y1 + 6; y < y2 - 4; y += 5) g.fill(x1 + 3, y, x2 - 3, y + 1, 0x08FFFFFF);
+                edges(g, x1, y1, x2, y2, 2, 0x50B8B8C0);
+                int glint = x1 + 10 + (int) (ms / 7 % (w * 2));
+                if (glint < x2 - 50) {
+                    g.fill(glint, y1 + 1, glint + 40, y1 + 2, 0x90FFFFFF);
+                    g.fill(x2 - (glint - x1) - 40, y2 - 2, x2 - (glint - x1), y2 - 1, 0x60FFFFFF);
                 }
-                edges(g, x1, y1, x2, y2, 2, 0x60E86C9E);
             }
             case 4 -> { // autumn: candle-warm light, double gold frame and corner jewels
                 light(g, x1 + w / 2, y1 + r, r, 0xFFB347, (int) (7 + pulse * 5));

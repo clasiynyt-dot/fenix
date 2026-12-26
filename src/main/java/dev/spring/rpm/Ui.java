@@ -60,12 +60,6 @@ final class Ui {
         }
     }
 
-    private static void flower(GuiGraphicsExtractor g, int x, int y, int petal) {
-        g.fill(x - 1, y - 3, x + 2, y + 4, petal);
-        g.fill(x - 3, y - 1, x + 4, y + 2, petal);
-        g.fill(x - 1, y - 1, x + 2, y + 2, 0xFFFFD84D);
-    }
-
     /** Still picture along the edges of a window, drawn behind the content. */
     static void scenery(GuiGraphicsExtractor g, int theme, int x1, int y1, int x2, int y2) {
         int from = x1 + 4, to = x2 - 4;
@@ -97,14 +91,10 @@ final class Ui {
                 }
             }
             case 3 -> {
-                for (int x = from; x < to; x += 3) {
-                    g.fill(x, y2 - 3 - Math.floorMod(x * 5, 4), x + 2, y2 - 1, 0xE08CCB6A);
-                }
-                for (int x = from + 8, i = 0; x < to - 6; x += 26, i++) {
-                    flower(g, x, y2 - 7 - i % 2 * 2, i % 3 == 0 ? 0xFFFFFFFF : i % 3 == 1 ? 0xFFF27FAE : 0xFFC79BF2);
-                }
-                for (int i = 0; i < 5; i++) {
-                    flower(g, x2 - 8 - i * 9, y1 + 3 + i * i % 5, 0xB0F7A8C8);
+                // quiet skyline of grey bars along the bottom
+                for (int x = from, i = 0; x < to - 6; x += 7, i++) {
+                    int h = 3 + Math.floorMod(i * 37, 11);
+                    g.fill(x, y2 - h, x + 5, y2 - 1, i % 2 == 0 ? 0x70505058 : 0x70383840);
                 }
             }
             case 4 -> {
@@ -237,7 +227,7 @@ final class Ui {
             int color = switch (theme) {
                 case 1 -> 0xC0FFFFFF;
                 case 2 -> 0x90FFF08A;
-                case 3 -> i % 3 == 0 ? 0x9070C060 : 0x90F08CB4;
+                case 3 -> i % 3 == 0 ? 0x50D0D0D8 : 0x35808088;
                 default -> i % 2 == 0 ? 0x90D9641E : 0x90E8B03D;
             };
             if (theme == 1) {

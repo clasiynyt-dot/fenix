@@ -37,11 +37,11 @@ public class PackScreen extends Screen {
             new Theme("Прозрачная", 0xC8161A24, 0x2CFFFFFF, 0xFF3FB35A, 0xFFF4F7FF),
             new Theme("Зимняя", 0xF01B3A66, 0x40DDF0FF, 0xFF3D9FDB, 0xFFFFFFFF),
             new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
-            new Theme("Весенняя", 0xF0CFEFD9, 0xB0FFFFFF, 0xFFE0588F, 0xFF24401F),
+            new Theme("Чёрно-серая", 0xF4111113, 0x24FFFFFF, 0xFF6E6E76, 0xFFEDEDF0),
             new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB),
             new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC)};
     /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xD80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C, 0xF0451C12};
+    static final int[] PANEL_BOTTOM = {0xD80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF42C2C31, 0xF0A0521C, 0xF0451C12};
 
     private final Config config;
     private int category;
@@ -550,6 +550,7 @@ public class PackScreen extends Screen {
         button(g, left() + 4, bottom() + 5, left() + 64, 16, t.item(), "‹ Назад");
         button(g, right() - 172, bottom() + 5, right() - 108, 16, t.item(), "Сбросить");
         button(g, right() - 102, bottom() + 5, right() - 4, 16, t.accent(), "Применить");
+        button(g, left() + 70, bottom() + 5, left() + 170, 16, t.item(), "Мод для друга");
 
         if (notifiedAt != 0 && Util.getMillis() - notifiedAt < 8000) {
             int w = font.width(notice) + 20;
@@ -852,6 +853,10 @@ public class PackScreen extends Screen {
             share();
             return true;
         }
+        if (in(x, y, left() + 70, bottom() + 5, left() + 170, 16)) {
+            share();
+            return true;
+        }
         if (in(x, y, left() + 4, bottom() + 5, left() + 64, 16)) {
             onClose();
             return true;
@@ -881,7 +886,7 @@ public class PackScreen extends Screen {
         String json = new Gson().toJson(config);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return "Готово: " + Share.export(json) + " паков, файл в .minecraft";
+                return "Паков внутри: " + Share.export(json) + ". Отправь другу " + Share.FILE;
             } catch (IOException | RuntimeException e) {
                 LoggerFactory.getLogger("rpm").error("Export failed", e);
                 return "Не удалось создать файл";
