@@ -2,6 +2,7 @@ package dev.spring.rpm;
 
 import com.google.gson.Gson;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import org.slf4j.LoggerFactory;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -44,7 +45,7 @@ public class PackScreen extends Screen {
 
     private final Config config;
     private int category;
-    private int scroll;
+    int scroll;
     /** Pack waiting for a new category, or null. */
     private Config.Entry moving;
     /** Sidebar icons in category order; the last one belongs to crosshairs. */
@@ -60,8 +61,11 @@ public class PackScreen extends Screen {
     private int sideScroll;
     private Config.Entry focus;
     /** Tab inside the open category; empty means "all". */
-    private String tab = "";
+    String tab = "";
     private boolean picking;
+    private boolean cross;
+    private CrosshairPane pane;
+    private EditBox search;
     private boolean movingWindow;
     private double grabX;
     private double grabY;
@@ -79,7 +83,7 @@ public class PackScreen extends Screen {
     private long notifiedAt;
     private String notice = "";
     private final ItemStack customIcon = new ItemStack(Items.NAME_TAG);
-    private String status = "Перетащите ZIP в окно игры";
+    String status = "Перетащите ZIP в окно игры";
 
     public PackScreen(Config config) {
         super(Component.literal("Resource Pack Manager"));
@@ -133,12 +137,12 @@ public class PackScreen extends Screen {
     private int panelWidth() { return Math.round(anim[2]); }
     private int panelHeight() { return Math.round(anim[3]); }
     private int left() { return Math.round(anim[0]); }
-    private int right() { return left() + panelWidth(); }
+    int right() { return left() + panelWidth(); }
     private int slide() {
         float shown = closing == 0 ? Ui.ease(opened, 220) : 1 - Ui.ease(closing, 160);
         return Math.round((1 - shown) * height);
     }
-    private int top() { return Math.round(anim[1]) + slide(); }
+    int top() { return Math.round(anim[1]) + slide(); }
     private int sideX() { return Math.round(anim[4]); }
     private int sideY() { return Math.round(anim[5]) + slide(); }
     private int sideW() { return Math.round(anim[6]); }
@@ -195,7 +199,7 @@ public class PackScreen extends Screen {
             int i = sideScroll + slot;
             int[] c = cell(slot);
             int cx = c[0], cy = c[1], cw = c[2], ch = c[3];
-            boolean chosen = i == category;
+            boolean chosen = i == (cross ? crosshairRow() : category);
             boolean over = in(mouseX, mouseY, cx, cy, cx + cw, ch);
             if (over) hovered = slot;
             switch (dock) {
@@ -255,14 +259,15 @@ public class PackScreen extends Screen {
     private int bottom() { return top() + panelHeight(); }
     private int sideWidth() { return panelWidth() >= 440 ? 130 : 110; }
     /** Right edge of the library window; the preview window starts after a gap. */
-    private int mainRight() { return right() - sideWidth() - 8; }
+    int mainRight() { return right() - sideWidth() - 8; }
     private int gridLeft() { return left() + 8; }
-    private int columns() { return Math.max(1, (mainRight() - gridLeft() - 2) / 56); }
-    private int gridRows() { return Math.max(1, (panelHeight() - 48 - tabsHeight()) / 60); }
-    private int tileX(int i) { return gridLeft() + i % columns() * 56; }
-    private int tileY(int i) { return top() + 28 + tabsHeight() + i / columns() * 60; }
+    int columns() { return Math.max(1, (mainRight() - gridLeft() - 2) / 56); }
+    int gridRows() { return Math.max(1, (panelHeight() - 48 - tabsHeight()) / 60); }
+    int tileX(int i) { return gridLeft() + i % columns() * 56; }
+    int tileY(int i) { return top() + 28 + tabsHeight() + i / columns() * 60; }
 
     private String[] tabs() {
+        if (cross) return CrosshairPane.FILTERS;
         return category == 0 ? TOTEM_TABS : category == 4 ? ITEM_TABS : NO_TABS;
     }
 
@@ -343,7 +348,7 @@ public class PackScreen extends Screen {
 
     private String sideLabel(int i) {
         if (i == crosshairRow()) return "Прицелы";
-        return i == sideCount() - 1 ? "+ Категория" : categoryName(i);
+        return i == sideCount() - 1 ? "Категория" : categoryName(i);
     }
 
     private ItemStack sideIcon(int i) {
@@ -402,20 +407,20 @@ public class PackScreen extends Screen {
         return result;
     }
 
-    private int theme() {
+    int theme() {
         return Math.floorMod(config.theme, THEMES.length);
     }
 
-    private static boolean in(double x, double y, int x1, int y1, int x2, int h) {
+    static boolean in(double x, double y, int x1, int y1, int x2, int h) {
         return x >= x1 && x < x2 && y >= y1 && y < y1 + h;
     }
 
-    private void centered(GuiGraphicsExtractor g, String text, int cx, int y, int max, int color) {
+    void centered(GuiGraphicsExtractor g, String text, int cx, int y, int max, int color) {
         String cut = fit(text, max);
         g.text(font, cut, cx - font.width(cut) / 2, y, color, false);
     }
 
-    private void button(GuiGraphicsExtractor g, int x1, int y1, int x2, int h, int color, String label) {
+    void button(GuiGraphicsExtractor g, int x1, int y1, int x2, int h, int color, String label) {
         boolean over = in(mouseX, mouseY, x1, y1, x2, h);
         boolean down = Util.getMillis() - pressedAt < 140 && in(pressX, pressY, x1, y1, x2, h);
         int sink = down ? 1 : 0;
@@ -456,6 +461,7 @@ public class PackScreen extends Screen {
         Theme t = THEMES[theme()];
         Backdrop.draw(g, width, height, closing == 0 ? Ui.ease(opened, 300) : 1 - Ui.ease(closing, 160));
         window(g, left(), right());
+        g.fill(mainRight() + 10, top() + 8, mainRight() + 11, bottom() - 8, 0x80FFFFFF);
         if (picking) {
             drawPicker(g);
             return;
@@ -476,6 +482,14 @@ public class PackScreen extends Screen {
         g.text(font, "Мои паки", left() + 16, top() + 9, 0xFFFFFFFF, false);
         button(g, left() + 79, top() + 5, left() + 95, 16, t.item(), "◐");
 
+        search.visible = cross;
+        if (cross) {
+            search.setX(left() + 101);
+            search.setY(top() + 5);
+            search.setWidth(Math.max(60, Math.min(150, mainRight() - left() - 100)));
+            search.extractRenderState(g, mouseX, mouseY, delta);
+            pane.draw(g, t, mouseX, mouseY);
+        } else {
         List<Config.Entry> list = shown();
         int page = columns() * gridRows();
         Config.Entry flying = null;
@@ -526,9 +540,11 @@ public class PackScreen extends Screen {
             g.fill(mainRight() - 4, y1, mainRight() - 2, y1 + track, 0x30FFFFFF);
             g.fill(mainRight() - 4, y, mainRight() - 2, y + thumb, 0xD0FFFFFF);
         }
+        }
         g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
-        preview(g, t);
+        if (!cross) preview(g, t);
+        headerButtons(g, t);
         drawSide(g, t);
         ThemeArt.transition(g, left(), top(), right(), bottom());
         button(g, left() + 4, bottom() + 5, left() + 64, 16, t.item(), "‹ Назад");
@@ -657,6 +673,12 @@ public class PackScreen extends Screen {
         }
     }
 
+    private void headerButtons(GuiGraphicsExtractor g, Theme t) {
+        int x2 = right() - 6;
+        button(g, x2 - 34, top() + 4, x2 - 18, 14, t.item(), "⇪");
+        button(g, x2 - 16, top() + 4, x2, 14, t.item(), "⌨");
+    }
+
     private static void icon(GuiGraphicsExtractor g, Previews.Preview p, int x, int y) {
         int sheetHeight = Math.max(32, 32 * p.height() / Math.max(1, p.width()));
         g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x, y, 0, 0, 32, 32, 32, sheetHeight);
@@ -686,14 +708,24 @@ public class PackScreen extends Screen {
             centered(g, title(focus), cx, y, x2 - x1, t.text());
             if (y + 22 < bottom() - 44) centered(g, p.description(), cx, y + 11, x2 - x1, t.text() & 0xB0FFFFFF);
         }
-        button(g, x2 - 34, top() + 4, x2 - 18, 14, t.item(), "⇪");
-        button(g, x2 - 16, top() + 4, x2, 14, t.item(), "⌨");
     }
 
     @Override
     protected void init() {
         // the window may have been resized
         laidOut = null;
+        if (pane == null) pane = new CrosshairPane(this, config);
+        search = new EditBox(font, 0, 0, 150, 16, Component.literal("Поиск"));
+        search.setMaxLength(32);
+        search.setValue(pane.query);
+        search.setHint(Component.literal("Поиск прицела"));
+        search.setResponder(value -> {
+            pane.query = value;
+            scroll = 0;
+        });
+        search.visible = cross;
+        addWidget(search);
+        if (cross) pane.open();
     }
 
     @Override
@@ -745,7 +777,11 @@ public class PackScreen extends Screen {
             boolean onCross = x >= c[0] + c[2] - 10 && (vertical() || y < c[1] + 9);
             if (picked == crosshairRow()) {
                 moving = null;
-                minecraft.gui.setScreen(new CrosshairScreen(config, this));
+                cross = true;
+                tab = "";
+                scroll = 0;
+                pane.open();
+                status = "Клик: предпросмотр, двойной клик: применить";
             } else if (picked == sideCount() - 1) {
                 moving = null;
                 minecraft.gui.setScreen(new NameScreen(config, this));
@@ -760,6 +796,8 @@ public class PackScreen extends Screen {
                     config.save();
                     status = "Перенесён: " + categoryName(picked);
                 }
+                cross = false;
+                setFocused(null);
                 category = picked;
                 tab = "";
                 scroll = 0;
@@ -767,8 +805,9 @@ public class PackScreen extends Screen {
             }
             return true;
         }
-        List<Config.Entry> list = shown();
-        int page = columns() * gridRows();
+        if (cross && pane.click(x, y, doubleClick)) return true;
+        List<Config.Entry> list = cross ? List.of() : shown();
+        int page = cross ? 0 : columns() * gridRows();
         for (int i = 0; i < page && scroll * columns() + i <= list.size() + 1; i++) {
             int tx = tileX(i), ty = tileY(i);
             if (!in(x, y, tx, ty, tx + 52, 56)) continue;
@@ -818,10 +857,15 @@ public class PackScreen extends Screen {
             return true;
         }
         if (in(x, y, right() - 102, bottom() + 5, right() - 4, 16)) {
-            apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+            if (cross) pane.apply();
+            else apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
         } else if (in(x, y, right() - 172, bottom() + 5, right() - 108, 16)) {
-            config.packs.forEach(e -> e.selected = false);
-            apply(List.of());
+            if (cross) {
+                pane.reset();
+            } else {
+                config.packs.forEach(e -> e.selected = false);
+                apply(List.of());
+            }
         } else {
             return super.mouseClicked(event, doubleClick);
         }
@@ -911,6 +955,10 @@ public class PackScreen extends Screen {
 
     @Override
     public void onFilesDrop(List<Path> files) {
+        if (cross) {
+            pane.addFiles(files);
+            return;
+        }
         Path dir = minecraft.getResourcePackDirectory();
         int target = category;
         String targetTab = tab;
@@ -948,7 +996,8 @@ public class PackScreen extends Screen {
             sideScroll -= (int) Math.signum(dy);
             return true;
         }
-        int max = Math.max(0, (shown().size() + 2 + columns() - 1) / columns() - gridRows());
+        int tiles = cross ? pane.count() : shown().size() + 2;
+        int max = Math.max(0, (tiles + columns() - 1) / columns() - gridRows());
         scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, max);
         return true;
     }
