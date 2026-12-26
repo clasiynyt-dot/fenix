@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.spring.rpm.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["PackSelectionModelMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

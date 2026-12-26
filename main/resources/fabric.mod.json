@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "rpm",
+  "version": "${version}",
+  "name": "Aurora Pack",
+  "environment": "client",
+  "mixins": ["rpm.mixins.json"],
+  "entrypoints": { "client": ["dev.spring.rpm.RpmClient"] },
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+}
