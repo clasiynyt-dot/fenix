@@ -8,5 +8,61 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
       - run: chmod +x gradlew && ./gradlew build
+      - name: List game texture functions
+        run: |
+          jar=""
+          for j in $(find "$HOME/.gradle" .gradle -name '*.jar' 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep 'com/mojang/blaze3d/systems/CommandEncoder.class' >/dev/null; then jar="$j"; break; fi
+          done
+          echo "Game jar: $jar"
+          classes=$(unzip -Z1 "$jar" | grep -E '/(CommandEncoder|GpuDevice|TextureAtlas|TextureAtlasSprite|SpriteContents|AtlasManager|NativeImage)(\$[A-Za-z]+)?\.class$' | sed 's/\.class$//; s#/#.#g')
+          javap -p -c -cp "$jar" $classes > api.txt
+          wc -l api.txt
       - uses: actions/upload-artifact@v4
-        with: { name: mod, path: build/libs/*.jar }
+        with: { name: api, path: api.txt }
+      - name: Download extra mods from Modrinth
+        run: |
+          mkdir -p pack
+          cp build/libs/*.jar pack/
+          rm -f pack/*-sources.jar
+          python3 - <<'PY'
+          import hashlib, json, urllib.parse, urllib.request
+
+          GAME = "26.3"
+
+          def get(url):
+              request = urllib.request.Request(url, headers={"User-Agent": "clasiynyt-dot/fenix"})
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  return response.read()
+
+          def api(path):
+              return json.loads(get("https://api.modrinth.com/v2/" + path))
+
+          query = urllib.parse.urlencode({"loaders": '["fabric"]', "game_versions": json.dumps([GAME])})
+          queue = ["server-pack-unlocker", "rrls", "skyboxify"]
+          done = set()
+          while queue:
+              project = queue.pop(0)
+              versions = api(f"project/{project}/version?{query}")
+              if not versions:
+                  raise SystemExit(f"No Fabric {GAME} version of {project}")
+              version = next((v for v in versions if v["version_type"] == "release"), versions[0])
+              if version["project_id"] in done:
+                  continue
+              done.add(version["project_id"])
+              file = next((f for f in version["files"] if f["primary"]), version["files"][0])
+              data = get(file["url"])
+              if hashlib.sha512(data).hexdigest() != file["hashes"]["sha512"]:
+                  raise SystemExit("Damaged download: " + file["filename"])
+              with open("pack/" + file["filename"], "wb") as out:
+                  out.write(data)
+              print("added", file["filename"])
+              for dep in version["dependencies"]:
+                  if dep["dependency_type"] != "required":
+                      continue
+                  target = dep["project_id"] or api("version/" + dep["version_id"])["project_id"]
+                  if target not in done:
+                      queue.append(target)
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: mods, path: pack/*.jar }
