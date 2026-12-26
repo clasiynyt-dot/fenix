@@ -8,12 +8,20 @@ import net.minecraft.client.KeyMapping;
 import org.lwjgl.sdl.SDLScancode;
 
 public class RpmClient implements ClientModInitializer {
+    private static Config library;
+
+    /** Pack ids look like "file/name.zip". */
+    public static boolean isInLibrary(String id) {
+        return library != null && library.packs.stream().anyMatch(e -> e.id().equals(id));
+    }
+
     @Override
     public void onInitializeClient() {
         // the movement group is the first one in the controls list
         KeyMapping open = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.rpm.open", InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_O, KeyMapping.Category.MOVEMENT));
         Config config = Config.load();
+        library = config;
         Share.install(config);
         Lang.english = config.language == 1;
         Palette.apply(config);

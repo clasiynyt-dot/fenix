@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 public class PackScreen extends Screen {
-    static final String[] CATEGORIES = {"Талисманы", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
+    static final String[] CATEGORIES = {"Индикация", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
             "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky"};
 
     record Theme(String name, int panel, int item, int accent, int text) {}
@@ -76,8 +76,6 @@ public class PackScreen extends Screen {
     private long pressedAt;
     private double pressX;
     private double pressY;
-    private static final String[] TOTEM_TABS = {"Все", "Крушитель", "Каратель", "Раздор", "Тиран", "Ярость",
-            "Вихрь", "Мрак", "Демон", "Обычный тотем"};
     private static final String[] ITEM_TABS = {"Все", "Чарки", "Гэплы", "Морковь", "Хорус", "Трапки",
             "Трезубец", "Перлы", "Опыт"};
     private static final String[] NO_TABS = {};
@@ -269,7 +267,7 @@ public class PackScreen extends Screen {
 
     private String[] tabs() {
         if (cross) return CrosshairPane.FILTERS;
-        return category == 0 ? TOTEM_TABS : category == 4 ? ITEM_TABS : NO_TABS;
+        return category == 4 ? ITEM_TABS : NO_TABS;
     }
 
     private String[] laidOut;

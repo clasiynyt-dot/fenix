@@ -10,7 +10,7 @@ final class Lang {
     static boolean english;
     private static final Map<String, String> CACHE = new HashMap<>();
     private static final String[] PAIRS = ("""
-            Талисманы=Totems|Броня=Armor|Мечи=Swords|Булавы=Maces|Предметы=Items|Блеск чар=Enchant glint|\
+            Индикация=Indication|Броня=Armor|Мечи=Swords|Булавы=Maces|Предметы=Items|Блеск чар=Enchant glint|\
             Инвентарь=Inventory|Прицелы=Crosshairs|Категории=Categories|Категория=Category|Все=All|Чарки=Gapples|\
             Гэплы=Golden apples|Морковь=Carrots|Хорус=Chorus|Трапки=Traps|Трезубец=Trident|Перлы=Pearls|Опыт=XP|\
             Крушитель=Crusher|Каратель=Punisher|Раздор=Discord|Тиран=Tyrant|Ярость=Rage|Вихрь=Whirlwind|Мрак=Gloom|\
