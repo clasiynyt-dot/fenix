@@ -45,10 +45,12 @@ final class Backdrop {
         }
         int shade = (int) (fade * 0x50) << 24;
         g.fill(0, 0, screenWidth, screenHeight, shade);
-        for (int i = 0; i < 6; i++) {
-            int band = screenHeight / 14 - i * screenHeight / 90;
-            g.fill(0, 0, screenWidth, band, (int) (fade * 0x18) << 24);
-            g.fill(0, screenHeight - band, screenWidth, screenHeight, (int) (fade * 0x18) << 24);
+        // a smooth fade at the top and bottom, without visible stripes
+        int band = screenHeight / 10;
+        for (int y = 0; y < band; y += 2) {
+            int alpha = (int) (fade * 0x60 * (band - y) / band) << 24;
+            g.fill(0, y, screenWidth, y + 2, alpha);
+            g.fill(0, screenHeight - y - 2, screenWidth, screenHeight - y, alpha);
         }
     }
 }

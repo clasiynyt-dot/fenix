@@ -33,14 +33,14 @@ public class PackScreen extends Screen {
     record Theme(String name, int panel, int item, int accent, int text) {}
 
     static final Theme[] THEMES = {
-            new Theme("Прозрачная", 0x8C161A24, 0x2CFFFFFF, 0xFF3FB35A, 0xFFF4F7FF),
+            new Theme("Прозрачная", 0xC8161A24, 0x2CFFFFFF, 0xFF3FB35A, 0xFFF4F7FF),
             new Theme("Зимняя", 0xF01B3A66, 0x40DDF0FF, 0xFF3D9FDB, 0xFFFFFFFF),
             new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
             new Theme("Весенняя", 0xF0CFEFD9, 0xB0FFFFFF, 0xFFE0588F, 0xFF24401F),
             new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB),
             new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC)};
     /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xA80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C, 0xF0451C12};
+    static final int[] PANEL_BOTTOM = {0xD80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF0FFDCEA, 0xF0A0521C, 0xF0451C12};
 
     private final Config config;
     private int category;
@@ -86,27 +86,181 @@ public class PackScreen extends Screen {
         this.config = config;
     }
 
-    private int panelWidth() { return Math.min(width - 8, 600); }
-    private int panelHeight() { return Math.min(height - 32, 290); }
-    private int left() {
-        int room = Math.max(0, (width - panelWidth()) / 2);
-        return room + Math.clamp(config.offsetX, -room, room);
+    /* Layout: the window and a separate category panel docked left, top, bottom or right of it. */
+    private static final int SIDE = 104;
+    private static final String[] DOCKS = {"слева", "сверху", "снизу", "справа"};
+    private final float[] anim = new float[8];
+    private final float[] goal = new float[8];
+    private boolean placed;
+    private boolean movingSide;
+
+    private int dock() { return Math.floorMod(config.dock, 4); }
+    private boolean vertical() { return dock() == 0 || dock() == 3; }
+    private int goalWidth() { return vertical() ? Math.min(width - SIDE - 14, 500) : Math.min(width - 8, 600); }
+    private int goalHeight() { return Math.min(height - (vertical() ? 32 : 62), 290); }
+    private int blockWidth() { return goalWidth() + (vertical() ? SIDE + 6 : 0); }
+    private int blockHeight() { return goalHeight() + 24 + (vertical() ? 0 : 30); }
+
+    /** Moves the window and the category panel a step towards their places. */
+    private void animate() {
+        int roomX = Math.max(0, (width - blockWidth()) / 2);
+        int roomY = Math.max(0, (height - blockHeight()) / 2);
+        int bx = roomX + Math.clamp(config.offsetX, -roomX, roomX);
+        int by = roomY + Math.clamp(config.offsetY, -roomY, roomY);
+        int w = goalWidth(), h = goalHeight();
+        int x = bx + (dock() == 0 ? SIDE + 6 : 0);
+        int y = by + (dock() == 1 ? 30 : 0);
+        goal[0] = x;
+        goal[1] = y;
+        goal[2] = w;
+        goal[3] = h;
+        goal[4] = dock() == 0 ? bx : dock() == 3 ? x + w + 6 : x;
+        goal[5] = dock() == 1 ? by : dock() == 2 ? y + h + 26 : y;
+        goal[6] = vertical() ? SIDE : w;
+        goal[7] = vertical() ? h : 24;
+        if (movingSide) {
+            goal[4] = mouseX - 12;
+            goal[5] = mouseY - 7;
+        }
+        for (int i = 0; i < 8; i++) {
+            float step = goal[i] - anim[i];
+            anim[i] = !placed || Math.abs(step) < 0.6f ? goal[i] : anim[i] + step * 0.2f;
+        }
+        placed = true;
+        if (Math.round(anim[2]) != Math.round(goal[2])) laidOut = null;
     }
+
+    private int panelWidth() { return Math.round(anim[2]); }
+    private int panelHeight() { return Math.round(anim[3]); }
+    private int left() { return Math.round(anim[0]); }
     private int right() { return left() + panelWidth(); }
-    private int top() {
+    private int slide() {
         float shown = closing == 0 ? Ui.ease(opened, 220) : 1 - Ui.ease(closing, 160);
-        int room = Math.max(0, (height - panelHeight() - 24) / 2);
-        return room + Math.clamp(config.offsetY, -room, room) + Math.round((1 - shown) * height);
+        return Math.round((1 - shown) * height);
     }
+    private int top() { return Math.round(anim[1]) + slide(); }
+    private int sideX() { return Math.round(anim[4]); }
+    private int sideY() { return Math.round(anim[5]) + slide(); }
+    private int sideW() { return Math.round(anim[6]); }
+    private int sideH() { return Math.round(anim[7]); }
+    /** How many categories fit into the panel. */
+    private int sideSlots() {
+        return Math.max(1, vertical() ? (sideH() - 20) / 13 : (sideW() - 24) / 22);
+    }
+
+    /** x, y, width and height of one visible category. */
+    private int[] cell(int slot) {
+        return vertical() ? new int[] {sideX() + 4, sideY() + 17 + slot * 13, sideW() - 8, 12}
+                : new int[] {sideX() + 19 + slot * 22, sideY() + 2, 20, 20};
+    }
+
+    /** Category under the point, or -1. */
+    private int categoryAt(double x, double y) {
+        for (int slot = 0; slot < sideSlots() && sideScroll + slot < sideCount(); slot++) {
+            int[] c = cell(slot);
+            if (in(x, y, c[0], c[1], c[0] + c[2], c[3])) return sideScroll + slot;
+        }
+        return -1;
+    }
+
+    private void smallIcon(GuiGraphicsExtractor g, ItemStack icon, float x, float y, float scale) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(scale, scale);
+        g.item(icon, 0, 0);
+        g.pose().popMatrix();
+    }
+
+    /** Every dock position has its own look. */
+    private void drawSide(GuiGraphicsExtractor g, Theme t) {
+        int x = sideX(), y = sideY(), w = sideW(), h = sideH(), dock = dock();
+        if (movingSide) {
+            // show where the panel will land
+            for (int i = 0; i < 4; i++) {
+                int color = i == dockAt(mouseX, mouseY) ? 0xC0FF5A48 : 0x40FF5A48;
+                int zx = i == 0 ? left() - 14 : i == 3 ? right() + 4 : left() + 20;
+                int zy = i == 1 ? top() - 14 : i == 2 ? top() + panelHeight() + 28 : top() + 20;
+                boolean tall = i == 0 || i == 3;
+                Ui.round(g, zx, zy, zx + (tall ? 10 : panelWidth() - 40), zy + (tall ? panelHeight() - 40 : 10), color);
+            }
+        }
+        Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
+        Ui.gradient(g, x, y, x + w, y + h, 0xF0000000 | t.panel(), 0xF0000000 | PANEL_BOTTOM[theme()]);
+        if (vertical()) g.text(font, "☰ Категории", x + 8, y + 5, t.text(), false);
+        else g.text(font, "☰", x + 6, y + 8, t.text(), false);
+
+        sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - sideSlots()));
+        int hovered = -1;
+        for (int slot = 0; slot < sideSlots() && sideScroll + slot < sideCount(); slot++) {
+            int i = sideScroll + slot;
+            int[] c = cell(slot);
+            int cx = c[0], cy = c[1], cw = c[2], ch = c[3];
+            boolean chosen = i == category;
+            boolean over = in(mouseX, mouseY, cx, cy, cx + cw, ch);
+            if (over) hovered = slot;
+            switch (dock) {
+                case 0 -> { // left: a pill that sticks out towards the window
+                    if (chosen) {
+                        Ui.round(g, cx - 2, cy, cx + cw + 8, cy + ch, 0xF0000000 | t.accent());
+                    } else if (over) {
+                        Ui.round(g, cx, cy, cx + cw, cy + ch, t.item());
+                    }
+                }
+                case 1 -> { // top: a ribbon with a glowing underline
+                    if (over) Ui.round(g, cx, cy, cx + cw, cy + ch, t.item());
+                    if (chosen) {
+                        Ui.glow(g, cx + 3, cy + ch - 3, cx + cw - 3, cy + ch - 1, t.accent() & 0xFFFFFF);
+                        g.fill(cx + 3, cy + ch - 3, cx + cw - 3, cy + ch - 1, 0xFF000000 | t.accent());
+                    }
+                }
+                case 2 -> { // bottom: a dock where the icon under the cursor grows
+                    if (chosen) g.fill(cx + 8, cy + ch - 1, cx + 12, cy + ch + 1, 0xFFFFFFFF);
+                }
+                default -> { // right: separate chips with a coloured edge
+                    Ui.round(g, cx, cy, cx + cw, cy + ch, chosen ? 0xF0000000 | t.accent() : t.item());
+                    g.fill(cx + cw - 3, cy + 2, cx + cw - 1, cy + ch - 2, chosen || over ? 0xFFFFFFFF : 0x50FFFFFF);
+                }
+            }
+            ItemStack icon = sideIcon(i);
+            float scale = vertical() ? 0.75f : dock == 2 && over ? 1.4f : 1f;
+            float ix = vertical() ? cx + 2 : cx + 10 - 8 * scale;
+            float iy = vertical() ? cy : dock == 2 && over ? cy - 6 : cy + 2;
+            if (icon != null) smallIcon(g, icon, ix, iy, scale);
+            else g.text(font, "+", cx + (vertical() ? 5 : 7), cy + (vertical() ? 2 : 6), t.text(), false);
+            if (vertical()) {
+                g.text(font, fit(sideLabel(i), cw - 24), cx + 16, cy + 2, t.text(), false);
+                if (isCustom(i)) g.text(font, "✕", cx + cw - 9, cy + 2, t.text(), false);
+            } else if (isCustom(i) && over) {
+                g.text(font, "✕", cx + cw - 6, cy, 0xFFFF7060, false);
+            }
+        }
+        if (!vertical() && hovered >= 0) {
+            String label = sideLabel(sideScroll + hovered);
+            int[] c = cell(hovered);
+            int lw = font.width(label) + 8;
+            int lx = Math.clamp(c[0] + 10 - lw / 2, 2, Math.max(2, width - lw - 2));
+            int ly = dock == 1 ? y + h + 2 : y - 16;
+            Ui.round(g, lx, ly, lx + lw, ly + 12, 0xF0101420);
+            g.text(font, label, lx + 4, ly + 2, 0xFFFFFFFF, false);
+        }
+    }
+
+    private int dockAt(double x, double y) {
+        double dx = (x - (left() + panelWidth() / 2.0)) / panelWidth();
+        double dy = (y - (top() + panelHeight() / 2.0)) / panelHeight();
+        if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 0 : 3;
+        return dy < 0 ? 1 : 2;
+    }
+
     private int bottom() { return top() + panelHeight(); }
     private int sideWidth() { return panelWidth() >= 440 ? 130 : 110; }
     /** Right edge of the library window; the preview window starts after a gap. */
     private int mainRight() { return right() - sideWidth() - 8; }
-    private int gridLeft() { return left() + 104; }
+    private int gridLeft() { return left() + 8; }
     private int columns() { return Math.max(1, (mainRight() - gridLeft() - 2) / 56); }
-    private int gridRows() { return Math.max(1, (panelHeight() - 22 - tabsHeight()) / 60); }
+    private int gridRows() { return Math.max(1, (panelHeight() - 48 - tabsHeight()) / 60); }
     private int tileX(int i) { return gridLeft() + i % columns() * 56; }
-    private int tileY(int i) { return top() + 8 + tabsHeight() + i / columns() * 60; }
+    private int tileY(int i) { return top() + 28 + tabsHeight() + i / columns() * 60; }
 
     private String[] tabs() {
         return category == 0 ? TOTEM_TABS : category == 4 ? ITEM_TABS : NO_TABS;
@@ -121,7 +275,7 @@ public class PackScreen extends Screen {
         if (laidOut != tabs) {
             laidOut = tabs;
             layout = new int[tabs.length][];
-            int x = 0, y = 6;
+            int x = 0, y = 28;
             for (int i = 0; i < tabs.length; i++) {
                 int w = font.width(tabs[i]) + 10;
                 if (x + w > mainRight() - gridLeft() - 4) {
@@ -137,7 +291,7 @@ public class PackScreen extends Screen {
 
     private int tabsHeight() {
         if (tabs().length == 0) return 0;
-        return tabBox(tabs().length - 1)[1] + 13;
+        return tabBox(tabs().length - 1)[1] - 28 + 17;
     }
 
     private void drawPicker(GuiGraphicsExtractor g) {
@@ -179,10 +333,8 @@ public class PackScreen extends Screen {
             picking = false;
         }
     }
-    private int sideTop() { return top() + 24; }
 
     private int sideCount() { return CATEGORIES.length + config.categories.size() + 2; }
-    private int sideRows() { return Math.max(1, (panelHeight() - 28) / 13); }
     private int crosshairRow() { return sideCount() - 2; }
 
     private String categoryName(int i) {
@@ -269,10 +421,11 @@ public class PackScreen extends Screen {
         int sink = down ? 1 : 0;
         if (over && !down) Ui.glow(g, x1, y1, x2, y1 + h, color & 0xFFFFFF);
         Ui.round(g, x1 - 1, y1 - 1 + sink, x2 + 1, y1 + h + 1 - sink, ThemeArt.RIM[theme()]);
-        Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, color | 0xC0000000);
+        Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, 0xF0222838);
+        Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, color);
         Ui.round(g, x1 + 2, y1 + 1 + sink, x2 - 2, y1 + h / 2, 0x20FFFFFF);
         if (over) ThemeArt.sheen(g, x1, y1 + sink, x2, y1 + h - sink);
-        centered(g, label, (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, THEMES[theme()].text());
+        centered(g, label, (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, 0xFFFFFFFF);
     }
 
     private void window(GuiGraphicsExtractor g, int x1, int x2) {
@@ -291,6 +444,7 @@ public class PackScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         shown();
+        animate();
         super.extractRenderState(g, mouseX, mouseY, delta);
         this.mouseX = mouseX;
         this.mouseY = mouseY;
@@ -302,8 +456,6 @@ public class PackScreen extends Screen {
         Theme t = THEMES[theme()];
         Backdrop.draw(g, width, height, closing == 0 ? Ui.ease(opened, 300) : 1 - Ui.ease(closing, 160));
         window(g, left(), right());
-        g.fill(left() + 101, top() + 24, left() + 102, bottom() - 10, 0x50FFFFFF);
-        g.fill(mainRight() + 5, top() + 10, mainRight() + 6, bottom() - 10, 0x50FFFFFF);
         if (picking) {
             drawPicker(g);
             return;
@@ -318,34 +470,11 @@ public class PackScreen extends Screen {
             g.text(font, tabs()[i], bx + 5, by + 3, t.text(), false);
         }
 
-        // title pill: hold it to move the whole window
-        Ui.round(g, left() - 5, top() + 2, left() + 81, top() + 21, 0x50FFFFFF);
-        Ui.round(g, left() - 4, top() + 3, left() + 80, top() + 20, t.item());
-        g.text(font, "Мои паки", left() + 10, top() + 8, t.text(), false);
-        button(g, left() + 82, top() + 5, left() + 98, 16, t.item(), "◐");
-
-        sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - sideRows()));
-        for (int row = 0; row < sideRows() && sideScroll + row < sideCount(); row++) {
-            int i = sideScroll + row;
-            int y = sideTop() + row * 13;
-            if (i == category) {
-                // the chosen pill sticks out past the divider
-                Ui.round(g, left() - 3, y - 1, left() + 109, y + 13, 0x70FFFFFF);
-                Ui.round(g, left() - 2, y, left() + 108, y + 12, t.accent() | 0xC0000000);
-            }
-            else if (in(mouseX, mouseY, left() + 4, y, left() + 98, 12)) {
-                Ui.round(g, left() + 4, y, left() + 98, y + 12, t.item());
-            }
-            g.text(font, fit(sideLabel(i), 70), left() + 20, y + 2, t.text(), false);
-            if (isCustom(i)) g.text(font, "✕", left() + 90, y + 2, t.text(), false);
-            ItemStack icon = sideIcon(i);
-            if (icon == null) continue;
-            g.pose().pushMatrix();
-            g.pose().translate(left() + 6, y);
-            g.pose().scale(0.75f, 0.75f);
-            g.item(icon, 0, 0);
-            g.pose().popMatrix();
-        }
+        // title pill: hold it to move everything
+        Ui.round(g, left() + 5, top() + 4, left() + 75, top() + 22, 0x60FFFFFF);
+        Ui.round(g, left() + 6, top() + 5, left() + 74, top() + 21, 0xF0222838);
+        g.text(font, "Мои паки", left() + 16, top() + 9, 0xFFFFFFFF, false);
+        button(g, left() + 79, top() + 5, left() + 95, 16, t.item(), "◐");
 
         List<Config.Entry> list = shown();
         int page = columns() * gridRows();
@@ -400,6 +529,7 @@ public class PackScreen extends Screen {
         g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
         preview(g, t);
+        drawSide(g, t);
         ThemeArt.transition(g, left(), top(), right(), bottom());
         button(g, left() + 4, bottom() + 5, left() + 64, 16, t.item(), "‹ Назад");
         button(g, right() - 172, bottom() + 5, right() - 108, 16, t.item(), "Сбросить");
@@ -452,9 +582,10 @@ public class PackScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         double x = event.x(), y = event.y();
+        if (movingSide) return true;
         if (movingWindow) {
-            int roomX = Math.max(0, (width - panelWidth()) / 2);
-            int roomY = Math.max(0, (height - panelHeight() - 24) / 2);
+            int roomX = Math.max(0, (width - blockWidth()) / 2);
+            int roomY = Math.max(0, (height - blockHeight()) / 2);
             config.offsetX = Math.clamp((int) (x - grabX), -roomX, roomX);
             config.offsetY = Math.clamp((int) (y - grabY), -roomY, roomY);
             return true;
@@ -468,6 +599,13 @@ public class PackScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (movingSide) {
+            movingSide = false;
+            config.dock = dockAt(event.x(), event.y());
+            status = "Категории " + DOCKS[dock()];
+            config.save();
+            return true;
+        }
         if (movingWindow) {
             movingWindow = false;
             config.save();
@@ -489,14 +627,12 @@ public class PackScreen extends Screen {
 
     /** Onto a category or tab moves the pack there, onto another tile reorders. */
     private void drop(Config.Entry e, double x, double y) {
-        for (int row = 0; row < sideRows() && sideScroll + row < sideCount(); row++) {
-            int i = sideScroll + row;
-            if (i < crosshairRow() && in(x, y, left() + 4, sideTop() + row * 13, left() + 98, 12)) {
-                e.category = i;
-                e.sub = "";
-                status = "Перенесён: " + categoryName(i);
-                return;
-            }
+        int to0 = categoryAt(x, y);
+        if (to0 >= 0 && to0 < crosshairRow()) {
+            e.category = to0;
+            e.sub = "";
+            status = "Перенесён: " + categoryName(to0);
+            return;
         }
         for (int i = 0; i < tabs().length; i++) {
             int[] r = tabBox(i);
@@ -570,13 +706,19 @@ public class PackScreen extends Screen {
             clickPicker(x, y);
             return true;
         }
-        if (in(x, y, left() - 4, top() + 3, left() + 80, 17)) {
+        boolean grip = vertical() ? in(x, y, sideX(), sideY(), sideX() + sideW(), 16)
+                : in(x, y, sideX(), sideY(), sideX() + 18, 24);
+        if (grip) {
+            movingSide = true;
+            return true;
+        }
+        if (in(x, y, left() + 6, top() + 4, left() + 76, 18)) {
             movingWindow = true;
             grabX = x - config.offsetX;
             grabY = y - config.offsetY;
             return true;
         }
-        if (in(x, y, left() + 82, top() + 5, left() + 98, 16)) {
+        if (in(x, y, left() + 79, top() + 5, left() + 95, 16)) {
             picking = true;
             return true;
         }
@@ -597,27 +739,28 @@ public class PackScreen extends Screen {
             switched = Util.getMillis();
             return true;
         }
-        for (int row = 0; row < sideRows() && sideScroll + row < sideCount(); row++) {
-            if (!in(x, y, left() + 4, sideTop() + row * 13, left() + 98, 12)) continue;
-            int i = sideScroll + row;
-            if (i == crosshairRow()) {
+        int picked = categoryAt(x, y);
+        if (picked >= 0) {
+            int[] c = cell(picked - sideScroll);
+            boolean onCross = x >= c[0] + c[2] - 10 && (vertical() || y < c[1] + 9);
+            if (picked == crosshairRow()) {
                 moving = null;
                 minecraft.gui.setScreen(new CrosshairScreen(config, this));
-            } else if (i == sideCount() - 1) {
+            } else if (picked == sideCount() - 1) {
                 moving = null;
                 minecraft.gui.setScreen(new NameScreen(config, this));
-            } else if (isCustom(i) && x >= left() + 86) {
+            } else if (isCustom(picked) && onCross) {
                 moving = null;
-                deleteCategory(i);
+                deleteCategory(picked);
             } else {
                 if (moving != null) {
-                    moving.category = i;
+                    moving.category = picked;
                     moving.sub = "";
                     moving = null;
                     config.save();
-                    status = "Перенесён: " + categoryName(i);
+                    status = "Перенесён: " + categoryName(picked);
                 }
-                category = i;
+                category = picked;
                 tab = "";
                 scroll = 0;
                 switched = Util.getMillis();
@@ -801,7 +944,7 @@ public class PackScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (x < gridLeft()) {
+        if (in(x, y, sideX(), sideY(), sideX() + sideW(), sideH())) {
             sideScroll -= (int) Math.signum(dy);
             return true;
         }

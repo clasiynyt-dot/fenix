@@ -111,10 +111,11 @@ public class CrosshairScreen extends Screen {
         boolean over = in(mouseX, mouseY, x, y, w, h);
         if (over) Ui.glow(g, x, y, x + w, y + h, color & 0xFFFFFF);
         Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
-        Ui.round(g, x, y, x + w, y + h, color | 0xC0000000);
+        Ui.round(g, x, y, x + w, y + h, 0xF0222838);
+        Ui.round(g, x, y, x + w, y + h, color);
         if (over) ThemeArt.sheen(g, x, y, x + w, y + h);
         String cut = font.plainSubstrByWidth(label, w - 2);
-        g.text(font, cut, x + (w - font.width(cut)) / 2, y + (h - 8) / 2, PackScreen.THEMES[theme()].text(), false);
+        g.text(font, cut, x + (w - font.width(cut)) / 2, y + (h - 8) / 2, 0xFFFFFFFF, false);
     }
 
     @Override

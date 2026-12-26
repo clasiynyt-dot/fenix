@@ -7,7 +7,7 @@ import net.minecraft.util.Util;
 final class ThemeArt {
     // glass, winter, summer, spring, autumn, halloween
     private static final int[][] SHAPES = {
-            {10, 7, 5, 4, 3, 2, 2, 1, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {8, 5, 4, 3, 2, 1, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
+            {6, 4, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {8, 5, 4, 3, 2, 1, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}};
     static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0xB0FF9EC4, 0xB0E8B64C, 0xB0A96BFF};
 
     private static int current = -1;
@@ -57,8 +57,8 @@ final class ThemeArt {
                 for (int row = 2; row < h - 2; row += 2) {
                     int x = x1 + sweep - row / 2;
                     if (x > x1 + 6 && x < x2 - 34) {
-                        g.fill(x, y1 + row, x + 28, y1 + row + 2, 0x0AFFFFFF);
-                        g.fill(x + 9, y1 + row, x + 17, y1 + row + 2, 0x0CFFFFFF);
+                        g.fill(x, y1 + row, x + 28, y1 + row + 2, 0x06FFFFFF);
+                        g.fill(x + 9, y1 + row, x + 17, y1 + row + 2, 0x07FFFFFF);
                     }
                 }
                 edges(g, x1, y1, x2, y2, 1, 0x40FFFFFF);

@@ -42,6 +42,8 @@ public class Config {
     /** Where the window was dragged to, from the screen centre. */
     public int offsetX;
     public int offsetY;
+    /** Category panel: 0 left, 1 top, 2 bottom, 3 right. */
+    public int dock;
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;
