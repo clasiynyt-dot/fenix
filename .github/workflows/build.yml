@@ -9,15 +9,32 @@ jobs:
         with: { distribution: temurin, java-version: 25 }
       - run: chmod +x gradlew && ./gradlew build
       - name: List game texture functions
+        continue-on-error: true
         run: |
-          jar=""
-          for j in $(find "$HOME/.gradle" .gradle -name '*.jar' 2>/dev/null); do
-            if unzip -l "$j" 2>/dev/null | grep 'com/mojang/blaze3d/systems/CommandEncoder.class' >/dev/null; then jar="$j"; break; fi
-          done
-          echo "Game jar: $jar"
-          classes=$(unzip -Z1 "$jar" | grep -E '/(CommandEncoder|GpuDevice|TextureAtlas|TextureAtlasSprite|SpriteContents|AtlasManager|NativeImage)(\$[A-Za-z]+)?\.class$' | sed 's/\.class$//; s#/#.#g')
-          javap -p -c -cp "$jar" $classes > api.txt
-          wc -l api.txt
+          python3 - <<'PY'
+          import glob, os, re, subprocess, zipfile
+
+          wanted = re.compile(r"/(CommandEncoder|GpuDevice|GpuTexture|TextureAtlas|TextureAtlasSprite|SpriteContents|AtlasManager|NativeImage)(\$\w+)?\.class$")
+          classes, jars = {}, []
+          home = os.path.expanduser("~")
+          for root in (home + "/.gradle", home + "/.m2", ".gradle", "build"):
+              for jar in glob.glob(root + "/**/*.jar", recursive=True, include_hidden=True):
+                  try:
+                      names = zipfile.ZipFile(jar).namelist()
+                  except Exception:
+                      continue
+                  for name in names:
+                      if name.startswith(("com/mojang/", "net/minecraft/")) and wanted.search(name):
+                          classes.setdefault(name[:-6].replace("/", "."), jar)
+                          if jar not in jars:
+                              jars.append(jar)
+          print("jars:", jars)
+          print("classes:", len(classes))
+          text = subprocess.run(["javap", "-p", "-c", "-cp", os.pathsep.join(jars), *sorted(classes)],
+                                capture_output=True, text=True).stdout if classes else ""
+          with open("api.txt", "w") as out:
+              out.write("\n".join(jars) + "\n\n" + text)
+          PY
       - uses: actions/upload-artifact@v4
         with: { name: api, path: api.txt }
       - name: Download extra mods from Modrinth
