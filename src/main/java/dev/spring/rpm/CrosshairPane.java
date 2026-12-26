@@ -89,7 +89,7 @@ final class CrosshairPane {
             if (over) ThemeArt.sheen(g, x, y, x + 52, y + 56);
             if (name.isEmpty()) vanilla(g, x + 26, y + 24);
             else Crosshairs.draw(g, name, x + 26, y + 24, 28);
-            screen.centered(g, name.isEmpty() ? "Стандарт" : title(name), x + 26, y + 45, 50, 0xFFFFFFFF);
+            screen.centered(g, name.isEmpty() ? Lang.t("Стандарт") : Crosshairs.BUILT_IN.contains(name) ? Lang.t(title(name)) : title(name), x + 26, y + 45, 50, 0xFFFFFFFF);
             if (applied) g.text(font(), "✔", x + 43, y + 2, 0xFFFFFFFF, false);
             if (name.isEmpty()) continue;
             boolean favorite = config.crossFavorites.contains(name);
@@ -111,10 +111,10 @@ final class CrosshairPane {
         Ui.round(g, x1, top + 20, x2, top + 98, BACKDROPS[backdrop]);
         if (selected.isEmpty()) vanilla(g, cx, top + 59);
         else Crosshairs.draw(g, selected, cx + config.crossX, top + 59 + config.crossY, config.crossSize);
-        screen.centered(g, selected.isEmpty() ? "Стандартный" : title(selected), cx, top + 102, x2 - x1, t.text());
+        screen.centered(g, selected.isEmpty() ? Lang.t("Стандартный") : Lang.t(title(selected)), cx, top + 102, x2 - x1, t.text());
         screen.button(g, x1, top + 115, x1 + 16, 12, t.item(), "−");
         screen.button(g, x2 - 16, top + 115, x2, 12, t.item(), "+");
-        screen.centered(g, "Размер " + config.crossSize, cx, top + 117, x2 - x1 - 36, t.text());
+        screen.centered(g, Lang.t("Размер ") + config.crossSize, cx, top + 117, x2 - x1 - 36, t.text());
         String[] moves = {"←", "→", "↑", "↓", "⊙"};
         int step = (x2 - x1) / 5;
         for (int i = 0; i < 5; i++) {

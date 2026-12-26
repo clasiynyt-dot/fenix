@@ -134,7 +134,7 @@ public class StudioScreen extends Screen {
     private void button(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean active) {
         Ui.round(g, x - 1, y - 1, x + w + 1, y + 15, 0x60FFFFFF);
         Ui.round(g, x, y, x + w, y + 14, active ? 0xFF3FB35A : 0xF0222838);
-        String cut = font.plainSubstrByWidth(label, w - 2);
+        String cut = font.plainSubstrByWidth(Lang.t(label), w - 2);
         g.text(font, cut, x + (w - font.width(cut)) / 2, y + 3, 0xFFFFFFFF, false);
     }
 
@@ -142,8 +142,8 @@ public class StudioScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
         int cell = cell(), x0 = canvasX(), y0 = canvasY(), tx = toolsX(), y = canvasY();
-        g.text(font, "✎ Студия", x0, y0 - 14, 0xFFFFFFFF, false);
-        g.text(font, font.plainSubstrByWidth(status, width - x0 - 64), x0 + 60, y0 - 14, 0xFFB8C4D8, false);
+        g.text(font, Lang.t("✎ Студия"), x0, y0 - 14, 0xFFFFFFFF, false);
+        g.text(font, font.plainSubstrByWidth(Lang.t(status), width - x0 - 64), x0 + 60, y0 - 14, 0xFFB8C4D8, false);
         Ui.round(g, x0 - 5, y0 - 4, x0 + cell * 16 + 5, y0 + cell * 16 + 4, 0xB0161A24);
         for (int i = 0; i < 256; i++) {
             int x = x0 + i % 16 * cell, py = y0 + i / 16 * cell;

@@ -15,6 +15,8 @@ public class RpmClient implements ClientModInitializer {
                 "key.rpm.open", InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_O, KeyMapping.Category.MOVEMENT));
         Config config = Config.load();
         Share.install(config);
+        Lang.english = config.language == 1;
+        Palette.apply(config);
         Crosshairs.register(config);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.consumeClick()) client.gui.setScreen(new PackScreen(config));

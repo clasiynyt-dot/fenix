@@ -191,7 +191,7 @@ public class PackScreen extends Screen {
         }
         Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
         Ui.gradient(g, x, y, x + w, y + h, 0xF0000000 | t.panel(), 0xF0000000 | PANEL_BOTTOM[theme()]);
-        if (vertical()) g.text(font, "☰ Категории", x + 8, y + 5, t.text(), false);
+        if (vertical()) g.text(font, Lang.t("☰ Категории"), x + 8, y + 5, t.text(), false);
         else g.text(font, "☰", x + 6, y + 8, t.text(), false);
 
         sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - sideSlots()));
@@ -233,14 +233,14 @@ public class PackScreen extends Screen {
             if (icon != null) smallIcon(g, icon, ix, iy, scale);
             else g.text(font, "+", cx + (vertical() ? 5 : 7), cy + (vertical() ? 2 : 6), t.text(), false);
             if (vertical()) {
-                g.text(font, fit(sideLabel(i), cw - 24), cx + 16, cy + 2, t.text(), false);
+                g.text(font, fit(Lang.t(sideLabel(i)), cw - 24), cx + 16, cy + 2, t.text(), false);
                 if (isCustom(i)) g.text(font, "✕", cx + cw - 9, cy + 2, t.text(), false);
             } else if (isCustom(i) && over) {
                 g.text(font, "✕", cx + cw - 6, cy, 0xFFFF7060, false);
             }
         }
         if (!vertical() && hovered >= 0) {
-            String label = sideLabel(sideScroll + hovered);
+            String label = Lang.t(sideLabel(sideScroll + hovered));
             int[] c = cell(hovered);
             int lw = font.width(label) + 8;
             int lx = Math.clamp(c[0] + 10 - lw / 2, 2, Math.max(2, width - lw - 2));
@@ -283,7 +283,7 @@ public class PackScreen extends Screen {
             layout = new int[tabs.length][];
             int x = 0, y = 28;
             for (int i = 0; i < tabs.length; i++) {
-                int w = font.width(tabs[i]) + 10;
+                int w = font.width(Lang.t(tabs[i])) + 10;
                 if (x + w > mainRight() - gridLeft() - 4) {
                     x = 0;
                     y += 15;
@@ -305,7 +305,7 @@ public class PackScreen extends Screen {
         int x = width / 2 - 130, y = height / 2 - 100;
         Ui.round(g, x - 1, y - 1, x + 261, y + 201, 0x70FFFFFF);
         Ui.round(g, x, y, x + 260, y + 200, 0xF81C2230);
-        g.text(font, "Выберите тему", x + 12, y + 10, 0xFFFFFFFF, false);
+        g.text(font, Lang.t("Выберите тему"), x + 12, y + 10, 0xFFFFFFFF, false);
         g.text(font, "✕", x + 244, y + 10, 0xFFFFFFFF, false);
         for (int i = 0; i < THEMES.length; i++) {
             int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 50;
@@ -315,11 +315,11 @@ public class PackScreen extends Screen {
             // each card is a small preview of the theme itself
             Ui.gradient(g, cx, cy, cx + 120, cy + 46, THEMES[i].panel() | 0xFF000000, PANEL_BOTTOM[i] | 0xFF000000);
             Ui.scenery(g, i, cx, cy, cx + 120, cy + 46);
-            Ui.round(g, cx + 4, cy + 16, cx + 12 + font.width(THEMES[i].name()), cy + 30, 0xA0000000);
-            g.text(font, THEMES[i].name(), cx + 8, cy + 19, 0xFFFFFFFF, false);
+            Ui.round(g, cx + 4, cy + 16, cx + 12 + font.width(Lang.t(THEMES[i].name())), cy + 30, 0xA0000000);
+            g.text(font, Lang.t(THEMES[i].name()), cx + 8, cy + 19, 0xFFFFFFFF, false);
         }
-        g.text(font, "Активная: " + THEMES[theme()].name(), x + 12, y + 182, 0xFFFFFFFF, false);
-        g.text(font, "Сбросить тему", x + 248 - font.width("Сбросить тему"), y + 182, 0xFFB8C4D8, false);
+        g.text(font, Lang.t("Активная: " + THEMES[theme()].name()), x + 12, y + 182, 0xFFFFFFFF, false);
+        g.text(font, Lang.t("Сбросить тему"), x + 248 - font.width(Lang.t("Сбросить тему")), y + 182, 0xFFB8C4D8, false);
     }
 
     private void clickPicker(double mx, double my) {
@@ -431,7 +431,7 @@ public class PackScreen extends Screen {
         Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, color);
         Ui.round(g, x1 + 2, y1 + 1 + sink, x2 - 2, y1 + h / 2, 0x20FFFFFF);
         if (over) ThemeArt.sheen(g, x1, y1 + sink, x2, y1 + h - sink);
-        centered(g, label, (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, 0xFFFFFFFF);
+        centered(g, Lang.t(label), (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, 0xFFFFFFFF);
     }
 
     private void window(GuiGraphicsExtractor g, int x1, int x2) {
@@ -474,7 +474,7 @@ public class PackScreen extends Screen {
             Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
             Ui.round(g, bx, by, bx + bw, by + 13, active ? t.accent() : t.panel());
             if (in(mouseX, mouseY, bx, by, bx + bw, 13)) Ui.round(g, bx, by, bx + bw, by + 13, 0x30FFFFFF);
-            g.text(font, tabs()[i], bx + 5, by + 3, t.text(), false);
+            g.text(font, Lang.t(tabs()[i]), bx + 5, by + 3, t.text(), false);
         }
 
         // title pill: hold it to move everything
@@ -482,12 +482,13 @@ public class PackScreen extends Screen {
         Ui.round(g, left() + 6, top() + 5, left() + 74, top() + 21, 0xF0222838);
         g.text(font, "skins", left() + 16, top() + 9, 0xFFFFFFFF, false);
         button(g, left() + 79, top() + 5, left() + 95, 16, t.item(), "◐");
+        button(g, left() + 99, top() + 5, left() + 115, 16, t.item(), "⚙");
 
         search.visible = cross;
         if (cross) {
-            search.setX(left() + 101);
+            search.setX(left() + 119);
             search.setY(top() + 5);
-            search.setWidth(Math.max(60, Math.min(150, mainRight() - left() - 100)));
+            search.setWidth(Math.max(60, Math.min(150, mainRight() - left() - 118)));
             search.extractRenderState(g, mouseX, mouseY, delta);
             pane.draw(g, t, mouseX, mouseY);
         } else {
@@ -508,7 +509,7 @@ public class PackScreen extends Screen {
                     g.fill(x + 51, y + d, x + 52, y + d + 4, t.text());
                 }
                 if (over) Ui.round(g, x, y, x + 52, y + 56, t.item());
-                centered(g, "+ Свой", x + 26, y + 24, 48, t.text());
+                centered(g, Lang.t("+ Свой"), x + 26, y + 24, 48, t.text());
                 continue;
             }
             if (index == 0) {
@@ -542,7 +543,7 @@ public class PackScreen extends Screen {
             g.fill(mainRight() - 4, y, mainRight() - 2, y + thumb, 0xD0FFFFFF);
         }
         }
-        g.text(font, font.plainSubstrByWidth(status, mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
+        g.text(font, font.plainSubstrByWidth(Lang.t(status), mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
 
         if (!cross) preview(g, t);
         headerButtons(g, t);
@@ -554,11 +555,12 @@ public class PackScreen extends Screen {
         button(g, left() + 70, bottom() + 5, left() + 170, 16, t.item(), "Мод для друга");
 
         if (notifiedAt != 0 && Util.getMillis() - notifiedAt < 8000) {
-            int w = font.width(notice) + 20;
+            String note = Lang.t(notice);
+            int w = font.width(note) + 20;
             int x = mainRight() - 4 - w;
             int drop = Math.round((1 - Ui.ease(notifiedAt, 250)) * -20);
             Ui.round(g, x, top() + 6 + drop, x + w, top() + 24 + drop, 0xF02E9E4F);
-            g.text(font, notice, x + 10, top() + 11 + drop, 0xFFFFFFFF, false);
+            g.text(font, note, x + 10, top() + 11 + drop, 0xFFFFFFFF, false);
         }
     }
 
@@ -578,7 +580,7 @@ public class PackScreen extends Screen {
             g.pose().scale(2f, 2f);
             g.item(icon, 0, 0);
             g.pose().popMatrix();
-            centered(g, "Стандарт", x + 26, y + 45, 50, t.text());
+            centered(g, Lang.t("Стандарт"), x + 26, y + 45, 50, t.text());
         } else {
             Previews.Preview p = Previews.get(e.file, e.category);
             if (p.icon() != null) {
@@ -712,7 +714,7 @@ public class PackScreen extends Screen {
     /** Right window: the player, the pack clicked last and the two main buttons. */
     private void preview(GuiGraphicsExtractor g, Theme t) {
         int x1 = mainRight() + 14, x2 = right() - 6, cx = (x1 + x2) / 2;
-        g.text(font, "Выбрано: " + selectedTotal, x1, top() + 8, t.text(), false);
+        g.text(font, Lang.t("Выбрано: ") + selectedTotal, x1, top() + 8, t.text(), false);
         int modelBottom = top() + 20 + (panelHeight() - 20) / 2;
         Ui.round(g, x1, top() + 20, x2, modelBottom, t.item());
         if (minecraft.player != null) {
@@ -739,7 +741,7 @@ public class PackScreen extends Screen {
         search = new EditBox(font, 0, 0, 150, 16, Component.literal("Поиск"));
         search.setMaxLength(32);
         search.setValue(pane.query);
-        search.setHint(Component.literal("Поиск прицела"));
+        search.setHint(Component.literal(Lang.t("Поиск прицела")));
         search.setResponder(value -> {
             pane.query = value;
             scroll = 0;
@@ -769,6 +771,10 @@ public class PackScreen extends Screen {
             movingWindow = true;
             grabX = x - config.offsetX;
             grabY = y - config.offsetY;
+            return true;
+        }
+        if (in(x, y, left() + 99, top() + 5, left() + 115, 16)) {
+            minecraft.gui.setScreen(new SettingsScreen(config, this));
             return true;
         }
         if (in(x, y, left() + 79, top() + 5, left() + 95, 16)) {

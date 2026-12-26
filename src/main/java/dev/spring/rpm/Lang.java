@@ -1,0 +1,59 @@
+package dev.spring.rpm;
+
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Interface texts are written in Russian in the code; this turns them into English when asked. */
+final class Lang {
+    static boolean english;
+    private static final Map<String, String> CACHE = new HashMap<>();
+    private static final String[] PAIRS = ("""
+            Талисманы=Totems|Броня=Armor|Мечи=Swords|Булавы=Maces|Предметы=Items|Блеск чар=Enchant glint|\
+            Инвентарь=Inventory|Прицелы=Crosshairs|Категории=Categories|Категория=Category|Все=All|Чарки=Gapples|\
+            Гэплы=Golden apples|Морковь=Carrots|Хорус=Chorus|Трапки=Traps|Трезубец=Trident|Перлы=Pearls|Опыт=XP|\
+            Крушитель=Crusher|Каратель=Punisher|Раздор=Discord|Тиран=Tyrant|Ярость=Rage|Вихрь=Whirlwind|Мрак=Gloom|\
+            Демон=Demon|Обычный тотем=Plain totem|★ Избранное=★ Favorites|Кресты=Crosses|Точки=Dots|Круги=Circles|\
+            Свои=Custom|Стандарт=Default|+ Свой=+ Add|‹ Назад=‹ Back|Назад=Back|Сбросить тему=Reset theme|\
+            Сбросить=Reset|Применить=Apply|Мод для друга=Mod for a friend|✎ Студия=✎ Studio|Студия=Studio|\
+            Выбрано: =Selected: |Выберите тему=Choose a theme|Активная: =Active: |Прозрачная=Glass|Зимняя=Winter|\
+            Летняя=Summer|Чёрно-серая=Black and grey|Осенняя=Autumn|Хэллоуин=Halloween|Настройки=Settings|\
+            Язык=Language|Цвет=Color|Как в теме=Theme color|Жёлтый=Yellow|Красный=Red|Серый=Grey|Зелёный=Green|\
+            Чёрный=Black|Голубой=Cyan|Перетащите ZIP в окно игры=Drag a ZIP into the game window|\
+            Клик: предпросмотр, двойной клик: применить=Click: preview, double click: apply|\
+            Нажмите ✕ ещё раз, чтобы удалить файл=Click ✕ again to delete the file|\
+            PNG: перетащите в окно или положите в =PNG: drop into the window or put into |\
+            Выберите категорию слева=Choose a category|Перенесён: =Moved to: |Порядок изменён: дальше в списке — выше приоритет=Order changed: later means higher priority|\
+            Убран из библиотеки. Файл сохранён=Removed from the library, file kept|\
+            Стандартный вид: нажмите «Применить»=Default look: press Apply|Стандартный прицел=Default crosshair|\
+            Стандартный=Default|✔ Применён: =✔ Applied: |Применено паков: =Packs applied: |\
+            Часть файлов не найдена=Some files are missing|Паки сброшены=Packs reset|\
+            Найдено новых: =New packs: |не паки: =not packs: |Добавлено: =Added: | из = of |Импорт…=Importing…|\
+            Чтобы убрать экран загрузки, поставь мод rrls=Install the rrls mod to hide the loading screen|\
+            Собираю мод для друга…=Building the mod for a friend…|Паков внутри: =Packs inside: |Отправь другу=Send to a friend:|\
+            Не удалось создать файл=Could not create the file|Категории слева=Categories left|Категории сверху=Categories top|\
+            Категории снизу=Categories bottom|Категории справа=Categories right|Прицел удалён=Crosshair deleted|\
+            Крест =Cross |Точка =Dot |Круг =Circle |бел.=white|зел.=green|гол.=cyan|красн.=red|жёлт.=yellow|\
+            Размер =Size |Карандаш=Pencil|Ластик=Eraser|Заливка=Fill|Пипетка=Picker|Зеркало: ВКЛ=Mirror: ON|\
+            Зеркало: ВЫКЛ=Mirror: OFF|Сохранить и надеть=Save and apply|Отмена=Undo|Очистить=Clear|Талисман=Totem|\
+            Меч=Sword|Булава=Mace|Золотое яблоко=Golden apple|Перка=Pearl|Нагрудник=Chestplate|\
+            ЛКМ рисовать, ПКМ стереть, Ctrl+Z отмена=Left draws, right erases, Ctrl+Z undoes|\
+            Новая категория=New category|Название=Name|Создать=Create|Поиск прицела=Search crosshair""").split("\\|");
+
+    /** Longest phrases first, so a short word never breaks a longer one. */
+    private static final List<String[]> TABLE = java.util.Arrays.stream(PAIRS)
+            .map(p -> p.split("=", 2))
+            .sorted(Comparator.comparingInt((String[] p) -> p[0].length()).reversed())
+            .toList();
+
+    static String t(String text) {
+        if (!english) return text;
+        String cached = CACHE.get(text);
+        if (cached != null) return cached;
+        String result = text;
+        for (String[] pair : TABLE) result = result.replace(pair[0], pair[1]);
+        CACHE.put(text, result);
+        return result;
+    }
+}

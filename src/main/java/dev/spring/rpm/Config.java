@@ -44,6 +44,10 @@ public class Config {
     public int offsetY;
     /** Category panel: 0 left, 1 top, 2 bottom, 3 right. */
     public int dock;
+    /** 0 Russian, 1 English. */
+    public int language;
+    /** Index in Palette, 0 keeps the theme colours. */
+    public int color;
     public List<String> categories = new ArrayList<>();
     public String crosshair = "";
     public int crossSize = 15;
