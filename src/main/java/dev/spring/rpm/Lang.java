@@ -39,7 +39,16 @@ final class Lang {
             Зеркало: ВЫКЛ=Mirror: OFF|Сохранить и надеть=Save and apply|Отмена=Undo|Очистить=Clear|Талисман=Totem|\
             Меч=Sword|Булава=Mace|Золотое яблоко=Golden apple|Перка=Pearl|Нагрудник=Chestplate|\
             ЛКМ рисовать, ПКМ стереть, Ctrl+Z отмена=Left draws, right erases, Ctrl+Z undoes|\
-            Новая категория=New category|Название=Name|Создать=Create|Поиск прицела=Search crosshair""").split("\\|");
+            Новая категория=New category|Добавить свой ресурспак в мод=Add your own resource pack|\
+            ⇩ Перетащи сюда ZIP-файл=⇩ Drop a ZIP file here|Или нажми на пак из папки:=Or click a pack from the folder:|\
+            Новых паков в папке нет=No new packs in the folder|Открыть папку=Open folder|Файл для друга=Friend file|\
+            ✔ Файл для друга готов=✔ The friend file is ready|Файла для друга ещё нет=No friend file yet|\
+            Лежит здесь:=It is here:|Нажми «Мод для друга», и он появится здесь:=Press Mod for a friend, it appears here:|\
+            1. Нажми «Показать файл»=1. Press Show file|2. Отправь другу именно этот файл=2. Send your friend this file|\
+            3. Друг кладёт его в свою папку mods=3. Your friend puts it into mods|\
+            4. Ему нужны Fabric 26.3 и Fabric API=4. Fabric 26.3 and Fabric API are needed|\
+            Обычный skins из его mods надо убрать=Remove the normal skins from mods|Показать файл=Show file|\
+            Понятно=Got it|Вернуть обычный вид=Restore vanilla look|Название=Name|Создать=Create|Поиск прицела=Search crosshair""").split("\\|");
 
     /** Longest phrases first, so a short word never breaks a longer one. */
     private static final List<String[]> TABLE = java.util.Arrays.stream(PAIRS)

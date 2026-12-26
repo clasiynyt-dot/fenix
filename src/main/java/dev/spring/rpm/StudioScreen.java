@@ -128,7 +128,7 @@ public class StudioScreen extends Screen {
     }
 
     private int canvasX() { return Math.max(4, (width - cell() * 16 - 144) / 2); }
-    private int canvasY() { return Math.max(20, (height - cell() * 16) / 2 + 8); }
+    private int canvasY() { return Math.max(16, Math.min(height - 244, (height - cell() * 16) / 2 + 8)); }
     private int toolsX() { return canvasX() + cell() * 16 + 10; }
 
     private void button(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean active) {
@@ -150,7 +150,7 @@ public class StudioScreen extends Screen {
             g.fill(x, py, x + cell, py + cell, (i % 16 + i / 16) % 2 == 0 ? 0x50606470 : 0x50404450);
             if (pixels[i] >>> 24 != 0) g.fill(x, py, x + cell, py + cell, pixels[i]);
         }
-        Ui.round(g, tx - 5, y0 - 4, tx + 135, y0 + 222, 0xB0161A24);
+        Ui.round(g, tx - 5, y0 - 4, tx + 135, y0 + 240, 0xB0161A24);
         button(g, tx, y, 130, "◀ " + TARGETS[target].name() + " ▶", false);
         for (int i = 0; i < 4; i++) button(g, tx + i % 2 * 66, y + 18 + i / 2 * 17, 64, TOOLS[i], tool == i);
         button(g, tx, y + 53, 130, "Зеркало: " + (mirror ? "ВКЛ" : "ВЫКЛ"), mirror);
@@ -180,6 +180,7 @@ public class StudioScreen extends Screen {
         button(g, tx, y + 187, 64, "Отмена", false);
         button(g, tx + 66, y + 187, 64, "Очистить", false);
         button(g, tx, y + 204, 130, "Назад", false);
+        button(g, tx, y + 221, 130, "Вернуть обычный вид", false);
     }
 
     private static boolean in(double x, double y, int x1, int y1, int w, int h) {
@@ -276,6 +277,9 @@ public class StudioScreen extends Screen {
         } else if (in(x, y, tx + 66, top + 187, 64, 14)) {
             remember();
             Arrays.fill(pixels, 0);
+        } else if (in(x, y, tx, top + 221, 130, 14)) {
+            minecraft.gui.setScreen(parent);
+            parent.studioRemoved(packName());
         } else if (in(x, y, tx, top + 204, 130, 14)) {
             onClose();
         } else {

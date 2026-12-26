@@ -693,6 +693,24 @@ public class PackScreen extends Screen {
         if (already) minecraft.reloadResourcePacks();
     }
 
+    /** Removes a drawing made in the studio, so the vanilla texture comes back. */
+    void studioRemoved(String file) {
+        config.packs.removeIf(e -> e.file.equals(file));
+        focus = null;
+        cross = false;
+        Previews.forget(file);
+        Path folder = minecraft.getResourcePackDirectory().resolve(file);
+        if (Files.exists(folder)) {
+            try (var walk = Files.walk(folder)) {
+                for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+            } catch (IOException e) {
+                status = "Не удалось удалить рисунок";
+                return;
+            }
+        }
+        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+    }
+
     private void headerButtons(GuiGraphicsExtractor g, Theme t) {
         int x2 = right() - 6;
         button(g, mainRight() + 14, bottom() - 20, x2, 14, t.item(), "✎ Студия");
@@ -924,6 +942,8 @@ public class PackScreen extends Screen {
             status = result;
             notice = result;
             notifiedAt = Util.getMillis();
+            // explain where the new file is and what to do with it
+            if (closing == 0) minecraft.gui.setScreen(new FriendScreen(this));
         }, minecraft);
     }
 
@@ -980,7 +1000,7 @@ public class PackScreen extends Screen {
         }
     }
 
-    private static boolean isPack(Path file) {
+    static boolean isPack(Path file) {
         if (Files.isDirectory(file)) return Files.exists(file.resolve("pack.mcmeta"));
         if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) return false;
         try (ZipFile zip = new ZipFile(file.toFile())) {
@@ -1014,7 +1034,7 @@ public class PackScreen extends Screen {
     }
 
     /** Returns the file name, or null if this is not a resource pack ZIP or the copy failed. */
-    private static String copy(Path source, Path dir) {
+    static String copy(Path source, Path dir) {
         String name = source.getFileName().toString();
         if (!name.toLowerCase(Locale.ROOT).endsWith(".zip")) return null;
         try (ZipFile zip = new ZipFile(source.toFile())) {
