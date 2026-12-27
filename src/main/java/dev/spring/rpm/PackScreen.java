@@ -78,7 +78,7 @@ public class PackScreen extends Screen {
     private long pressedAt;
     private double pressX;
     private double pressY;
-    private static final String[] ITEM_TABS = {"Все", "Чарки", "Гэплы", "Морковь", "Хорус", "Трапки",
+    private static final String[] ITEM_TABS = {"Чарки", "Гэплы", "Морковь", "Хорус", "Трапки",
             "Трезубец", "Перлы", "Опыт"};
     private static final String[] NO_TABS = {};
     private long notifiedAt;
@@ -399,12 +399,15 @@ public class PackScreen extends Screen {
     private String cacheTab = "";
 
     private List<Config.Entry> shown() {
+        // "Items" has no "all" tab, so the first tab is open by default
+        if (!cross && category == 4 && tab.isEmpty()) tab = ITEM_TABS[0];
         if (cacheVersion != config.version || cacheCategory != category || !cacheTab.equals(tab)) {
             cacheVersion = config.version;
             cacheCategory = category;
             cacheTab = tab;
             shownCache = config.packs.stream()
-                    .filter(e -> e.category == category && (tab.isEmpty() || tab.equals(e.sub))).toList();
+                    .filter(e -> e.category == category && (tab.isEmpty() || tab.equals(e.sub)
+                            || tab.equals(ITEM_TABS[0]) && (e.sub == null || e.sub.isEmpty()))).toList();
             shownSelected = (int) shownCache.stream().filter(e -> e.selected).count();
             selectedTotal = (int) config.packs.stream().filter(e -> e.selected).count();
         }
@@ -487,7 +490,7 @@ public class PackScreen extends Screen {
         for (int i = 0; i < tabs().length; i++) {
             int[] r = tabBox(i);
             int bx = gridLeft() + r[0], by = top() + r[1], bw = r[2];
-            boolean active = i == 0 ? tab.isEmpty() : tab.equals(tabs()[i]);
+            boolean active = tab.equals(tabs()[i]) || i == 0 && tab.isEmpty();
             if (active) Ui.glow(g, bx, by, bx + bw, by + 13, ThemeArt.RIM[theme()] & 0xFFFFFF);
             Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
             Ui.round(g, bx, by, bx + bw, by + 13, active ? t.accent() : t.panel());
@@ -678,7 +681,7 @@ public class PackScreen extends Screen {
             int[] r = tabBox(i);
             int bx = gridLeft() + r[0];
             if (in(x, y, bx, top() + r[1], bx + r[2], 13)) {
-                e.sub = i == 0 ? "" : tabs()[i];
+                e.sub = tabs()[i];
                 status = "Перенесён: " + tabs()[i];
                 return;
             }
@@ -856,7 +859,7 @@ public class PackScreen extends Screen {
             int[] r = tabBox(i);
             int bx = gridLeft() + r[0];
             if (!in(x, y, bx, top() + r[1], bx + r[2], 13)) continue;
-            String name = i == 0 ? "" : tabs()[i];
+            String name = i == 0 && cross ? "" : tabs()[i];
             if (moving != null) {
                 moving.category = category;
                 moving.sub = name;
