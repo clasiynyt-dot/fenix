@@ -8,7 +8,7 @@ final class ThemeArt {
     // glass, winter, summer, black-grey, autumn, halloween
     private static final int[][] SHAPES = {
             {6, 4, 3, 2, 1, 1}, {4, 3, 2, 1}, {7, 5, 3, 2, 1, 1}, {2, 1}, {3, 1, 1}, {6, 5, 4, 3, 2, 1}, {6, 4, 3, 2, 1, 1}, {4, 2, 1, 1}};
-    static final int[] RIM = {0x70FFFFFF, 0xB0BFE9FF, 0xB0FFE9A0, 0x90808088, 0xB0E8B64C, 0xB0A96BFF, 0xB0CDEFC0, 0xC000D8FF};
+    static final int[] RIM = {0xC0E8ECF8, 0xE09CD4FF, 0xE0A8FF3A, 0x90808088, 0xE0FFB02E, 0xB0A96BFF, 0xE0FF9ED0, 0xE000E5FF};
 
     private static int current = -1;
     private static int previous = -1;
@@ -26,10 +26,6 @@ final class ThemeArt {
 
     private static int alpha(int rgb, double a) {
         return (int) Math.clamp(a, 0, 255) << 24 | rgb;
-    }
-
-    private static void light(GuiGraphicsExtractor g, int cx, int cy, int radius, int rgb, int strength) {
-        for (int r = radius; r > 4; r -= radius / 6) Ui.disc(g, cx, cy, r, alpha(rgb, strength));
     }
 
     private static void star(GuiGraphicsExtractor g, int x, int y, int size, int color) {
@@ -51,8 +47,6 @@ final class ThemeArt {
         int w = x2 - x1, h = y2 - y1, r = Math.min(48, Math.min(w, h) / 3);
         switch (theme) {
             case 0 -> { // glass: two colour pools and a slow diagonal reflection
-                light(g, x1 + r, y1 + r, r, 0x6FA8FF, 7);
-                light(g, x2 - r, y2 - r, r, 0xC58BFF, 7);
                 int sweep = (int) (ms / 12 % (w * 3));
                 for (int row = 2; row < h - 2; row += 2) {
                     int x = x1 + sweep - row / 2;
@@ -64,8 +58,7 @@ final class ThemeArt {
                 edges(g, x1, y1, x2, y2, 1, 0x40FFFFFF);
             }
             case 1 -> { // winter: frost growing from the corners and twinkling stars
-                light(g, x1 + w / 2, y1 + r, r, 0xBFE9FF, 6);
-                for (int i = 0; i < 60; i++) {
+                for (int i = 0; i < 24; i++) {
                     int dx = 2 + i * 13 % 38, dy = 2 + i * 29 % 38;
                     if (dx + dy > 44) continue;
                     int color = alpha(0xEAF8FF, 150 - (dx + dy) * 3);
@@ -80,21 +73,9 @@ final class ThemeArt {
                 edges(g, x1, y1, x2, y2, 2, 0x70CDEEFF);
             }
             case 2 -> { // summer: slowly turning sun rays and a warm horizon
-                int sx = x2 - 20, sy = y1 + 20;
-                int reach = Math.min(Math.min(w - 26, h - 26), 170);
-                for (int ray = 0; ray < 9; ray++) {
-                    double angle = ray * Math.PI / 18 + Math.sin(ms / 2600.0) * 0.08;
-                    for (int d = 18; d < reach; d += 4) {
-                        int x = sx - (int) (Math.cos(angle) * d), y = sy + (int) (Math.sin(angle) * d);
-                        int size = 1 + d / 40;
-                        g.fill(x - size, y - size, x + size, y + size, alpha(0xFFF4B0, (ray % 2 + 1) * 20 * (1 - d / (double) reach)));
-                    }
-                }
-                light(g, x1 + w / 2, y2 - r, r, 0xFFC257, 8);
                 edges(g, x1, y1, x2, y2, 1, 0x80FFF0B0);
             }
             case 3 -> { // black and grey: brushed metal lines and a slow silver glint
-                light(g, x1 + w / 2, y1 + r, r, 0x9A9AA4, 6);
                 for (int y = y1 + 6; y < y2 - 4; y += 5) g.fill(x1 + 3, y, x2 - 3, y + 1, 0x08FFFFFF);
                 edges(g, x1, y1, x2, y2, 2, 0x50B8B8C0);
                 int glint = x1 + 10 + (int) (ms / 7 % (w * 2));
@@ -104,7 +85,6 @@ final class ThemeArt {
                 }
             }
             case 4 -> { // autumn: candle-warm light, double gold frame and corner jewels
-                light(g, x1 + w / 2, y1 + r, r, 0xFFB347, (int) (7 + pulse * 5));
                 edges(g, x1, y1, x2, y2, 2, 0xC0D9A441);
                 edges(g, x1, y1, x2, y2, 4, 0x60FFDF8A);
                 for (int corner = 0; corner < 4; corner++) {
@@ -117,20 +97,14 @@ final class ThemeArt {
                 if (shine < x2 - 34) g.fill(shine, y1 + 2, shine + 24, y1 + 3, 0xF0FFF3C4);
             }
             case 6 -> { // spring: soft warm light from above and a fresh green rim
-                light(g, x1 + r, y1 + r, r, 0xFFF4C2, 9);
-                light(g, x2 - r, y2 - r, r, 0xFFB7D5, 9);
                 edges(g, x1, y1, x2, y2, 2, 0x70DDF5D0);
             }
             case 7 -> { // client: a slowly breathing neon outline
-                light(g, x1 + r, y1 + r, r, 0x00E5FF, 7);
-                light(g, x2 - r, y2 - r, r, 0x0077FF, 7);
                 edges(g, x1, y1, x2, y2, 1, alpha(0x00E5FF, 130 + pulse * 100));
                 edges(g, x1, y1, x2, y2, 2, alpha(0x00E5FF, 40 + pulse * 40));
                 edges(g, x1, y1, x2, y2, 3, alpha(0x00E5FF, 15 + pulse * 20));
             }
             default -> { // halloween: breathing rim and a spark running around it
-                light(g, x1 + r, y2 - r, r, 0x8E3BFF, (int) (8 + pulse * 7));
-                light(g, x2 - r, y2 - r, r, 0xFF6A00, (int) (14 - pulse * 7));
                 edges(g, x1, y1, x2, y2, 1, alpha(0xFF7A1A, 90 + pulse * 120));
                 edges(g, x1, y1, x2, y2, 3, alpha(0x9B4DFF, 210 - pulse * 120));
                 for (int i = 0; i < 14; i++) {

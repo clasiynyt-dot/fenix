@@ -1,6 +1,8 @@
 package dev.spring.rpm;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
@@ -70,50 +72,55 @@ final class Particles {
                 double sway = Math.sin(seconds * (0.6 + i % 3 * 0.2) + i * 2.1);
                 float x = (float) (x1 + 18 + lane * (width - 36) + sway * (5 + depth * 3));
                 float y = (float) (y1 + 11 + travel * (height - 22));
-                double fade = Math.min(1, Math.min(travel, 1 - travel) * 8) * strength;
+                // grows in and shrinks out at the edges
+                float grow = (float) Math.min(1, Math.min(travel, 1 - travel) * 8);
                 float angle = (float) (sway * 0.6 + (theme == 1 ? seconds * 0.4 + i : 0));
+                float flip = theme == 2 || theme == 4
+                        ? (float) (0.55 + 0.45 * Math.abs(Math.cos(seconds * 1.1 + i))) : 1f;
                 g.pose().pushMatrix();
                 g.pose().translate(Math.clamp(x, x1 + 11, x2 - 11), y);
                 g.pose().rotate(angle);
-                g.pose().scale(scale, scale);
-                piece(g, theme, i, fade, seconds);
+                g.pose().scale(scale * grow * flip, scale * grow);
+                g.blit(RenderPipelines.GUI_TEXTURED, sprite(theme, i % 3, strength), -8, -8, 0, 0, 17, 17, 17, 17);
                 g.pose().popMatrix();
             }
         }
     }
 
-    private static void piece(GuiGraphicsExtractor g, int theme, int i, double fade, double seconds) {
-        // a leaf turning over looks narrower for a moment
-        if (theme == 2 || theme == 4) {
-            g.pose().scale((float) (0.55 + 0.45 * Math.abs(Math.cos(seconds * 1.1 + i))), 1f);
+    private static Identifier sprite(int theme, int variant, double strength) {
+        String key = "piece" + theme + "-" + (theme == 4 ? variant : 0) + "-" + (int) (strength * 100);
+        if (theme == 7) {
+            return Art.texture(key, 17, 17, (x, y) -> {
+                double d = Math.hypot(x - 8, y - 8);
+                if (d < 1.5) return alpha(0xFFFFFF, 230 * strength);
+                return alpha(0x00E5FF, Math.max(0, 1 - d / 8) * 210 * strength);
+            });
         }
-        switch (theme) {
-            case 1 -> paint(g, SNOW, fade, 0x7FB4E0, 0xB8DCF8, 0xDDF0FF, 0xFFFFFF, 0xFFFFFF);
-            case 2 -> paint(g, LEAF, fade, 0x1F5C24, 0x2F8A34, 0x49AE3E, 0x86D85A, 0xC6F08A);
-            case 4 -> {
-                if (i % 3 == 0) paint(g, MAPLE, fade, 0x6E1D0C, 0x9E2E12, 0xC9451A, 0xEC7030, 0xF6B45A);
-                else if (i % 3 == 1) paint(g, MAPLE, fade, 0x8A4A08, 0xB86A0C, 0xE39418, 0xF7BC3C, 0xFFE08A);
-                else paint(g, MAPLE, fade, 0x7A3010, 0xAA4A14, 0xD9661C, 0xF29238, 0xFFC978);
-            }
-            case 6 -> paint(g, FLUFF, fade * 0.85, 0xE4ECDC, 0xF0F5EA, 0xF8FBF4, 0xFFFFFF, 0xFFFFFF);
-            default -> {
-                Ui.disc(g, 0, 0, 7, alpha(0x00E5FF, 20 * fade));
-                Ui.disc(g, 0, 0, 4, alpha(0x00E5FF, 55 * fade));
-                Ui.disc(g, 0, 0, 2, alpha(0x7FF4FF, 170 * fade));
-                g.fill(-1, -1, 0, 0, alpha(0xFFFFFF, 230 * fade));
+        List<Run> shape = theme == 1 ? SNOW : theme == 2 ? LEAF : theme == 4 ? MAPLE : FLUFF;
+        int[] tones = switch (theme) {
+            case 1 -> new int[] {0x7FB4E0, 0xB8DCF8, 0xDDF0FF, 0xFFFFFF, 0xFFFFFF};
+            case 2 -> new int[] {0x1F5C24, 0x2F8A34, 0x49AE3E, 0x86D85A, 0xC6F08A};
+            case 4 -> variant == 0 ? new int[] {0x6E1D0C, 0x9E2E12, 0xC9451A, 0xEC7030, 0xF6B45A}
+                    : variant == 1 ? new int[] {0x8A4A08, 0xB86A0C, 0xE39418, 0xF7BC3C, 0xFFE08A}
+                    : new int[] {0x7A3010, 0xAA4A14, 0xD9661C, 0xF29238, 0xFFC978};
+            default -> new int[] {0xE4ECDC, 0xF0F5EA, 0xF8FBF4, 0xFFFFFF, 0xFFFFFF};
+        };
+        int[] pixels = new int[17 * 17];
+        // the shadow first, the piece over it
+        for (Run run : shape) {
+            for (int k = 0; k < run.length(); k++) {
+                pixels[(run.y() + 10) * 17 + run.x() + k + 10] = alpha(0x000000, 60 * strength);
             }
         }
+        for (Run run : shape) {
+            for (int k = 0; k < run.length(); k++) {
+                pixels[(run.y() + 8) * 17 + run.x() + k + 8] = alpha(tones[run.tone()], 235 * strength);
+            }
+        }
+        return Art.texture(key, 17, 17, (x, y) -> pixels[y * 17 + x]);
     }
 
     private static int alpha(int rgb, double value) {
         return (int) Math.clamp(value, 0.0, 255.0) << 24 | rgb;
-    }
-
-    private static void paint(GuiGraphicsExtractor g, List<Run> shape, double fade, int... tones) {
-        int shadow = alpha(0x000000, 60 * fade);
-        for (Run run : shape) g.fill(run.x() + 2, run.y() + 2, run.x() + run.length() + 2, run.y() + 3, shadow);
-        for (Run run : shape) {
-            g.fill(run.x(), run.y(), run.x() + run.length(), run.y() + 1, alpha(tones[run.tone()], 235 * fade));
-        }
     }
 }

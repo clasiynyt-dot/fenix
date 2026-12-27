@@ -153,8 +153,6 @@ final class Ui {
         disc(g, x2 - 22, y1 + 22, 17, 0x25FFE9A8);
         disc(g, x2 - 22, y1 + 22, 12, 0xD0FFE9A8);
         disc(g, x2 - 26, y1 + 19, 3, 0x60C8A860);
-        web(g, x1 + 3, y1 + 2, 1, 1);
-        web(g, x1 + 3, y2 - 3, 1, -1);
         for (int x = x1 + 60, i = 0; x < x2 - 40; x += 74, i++) {
             int h = 12 + i % 2 * 4;
             round(g, x, y2 - h, x + 11, y2 - 1, 0xC0585468);

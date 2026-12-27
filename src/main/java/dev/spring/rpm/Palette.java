@@ -10,8 +10,15 @@ final class Palette {
     private static final PackScreen.Theme[] ORIGINAL = PackScreen.THEMES.clone();
     private static final int[] ORIGINAL_BOTTOM = PackScreen.PANEL_BOTTOM.clone();
 
+    private static boolean picked;
+
+    static boolean picked() {
+        return picked;
+    }
+
     static void apply(Config config) {
         int c = Math.floorMod(config.color, NAMES.length);
+        picked = c != 0;
         for (int i = 0; i < ORIGINAL.length; i++) {
             PackScreen.Theme t = ORIGINAL[i];
             PackScreen.THEMES[i] = c == 0 ? t

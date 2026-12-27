@@ -35,16 +35,16 @@ public class PackScreen extends Screen {
     record Theme(String name, int panel, int item, int accent, int text) {}
 
     static final Theme[] THEMES = {
-            new Theme("Прозрачная", 0xC8161A24, 0x2CFFFFFF, 0xFF3FB35A, 0xFFF4F7FF),
-            new Theme("Зимняя", 0xF01B3A66, 0x40DDF0FF, 0xFF3D9FDB, 0xFFFFFFFF),
-            new Theme("Летняя", 0xF01E86BE, 0x45FFFFFF, 0xFFF06A22, 0xFFFFFFFF),
+            new Theme("Прозрачная", 0xD8333948, 0x28FFFFFF, 0xFF6C748E, 0xFFF4F7FF),
+            new Theme("Зимняя", 0xF4152B57, 0x30BFDcFF, 0xFF2E6FD0, 0xFFF2F8FF),
+            new Theme("Летняя", 0xF4132E12, 0x28C8FF90, 0xFF4E961C, 0xFFF4FFE8),
             new Theme("Чёрно-серая", 0xF4111113, 0x24FFFFFF, 0xFF6E6E76, 0xFFEDEDF0),
-            new Theme("Осенняя", 0xF0431B12, 0x40FFD9A0, 0xFFD9781A, 0xFFFFEBCB),
+            new Theme("Осенняя", 0xF43A1B0A, 0x30FFB060, 0xFFC26A0C, 0xFFFFF0D8),
             new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC),
-            new Theme("Весенняя", 0xF02F5D4A, 0x38FFFFFF, 0xFF3F9E63, 0xFFF4FFF6),
-            new Theme("Неоновая", 0xF2071726, 0x2400E5FF, 0xFF0887A8, 0xFFE6FBFF)};
+            new Theme("Весенняя", 0xF4322736, 0x30FFC0E0, 0xFFC04E8A, 0xFFFFF0F8),
+            new Theme("Неоновая", 0xF4071A34, 0x2430C8FF, 0xFF0A80C4, 0xFFEAFBFF)};
     /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xD80C0E16, 0xF05C93C4, 0xF0E08A3C, 0xF42C2C31, 0xF0A0521C, 0xF0451C12, 0xF07A5A72, 0xF4030A14};
+    static final int[] PANEL_BOTTOM = {0xD8232834, 0xF40C1A3A, 0xF40A1A08, 0xF42C2C31, 0xF41E0D05, 0xF0451C12, 0xF4241F2A, 0xF4030C1D};
 
     private final Config config;
     private int category;
@@ -93,7 +93,7 @@ public class PackScreen extends Screen {
 
     /* Layout: the window and a separate category panel docked left, top, bottom or right of it. */
     private static final int SIDE = 104;
-    private static final int TITLE = 26;
+    private static final int TITLE = 36;
     private static final String[] DOCKS = {"слева", "сверху", "снизу", "справа"};
     private final float[] anim = new float[8];
     private final float[] goal = new float[8];
@@ -103,7 +103,7 @@ public class PackScreen extends Screen {
     private int dock() { return Math.floorMod(config.dock, 4); }
     private boolean vertical() { return dock() == 0 || dock() == 3; }
     private int goalWidth() { return vertical() ? Math.min(width - SIDE - 14, 500) : Math.min(width - 8, 600); }
-    private int goalHeight() { return Math.min(height - (vertical() ? 56 : 86), 290); }
+    private int goalHeight() { return Math.min(height - (vertical() ? 66 : 96), 290); }
     private int blockWidth() { return goalWidth() + (vertical() ? SIDE + 6 : 0); }
     private int blockHeight() { return goalHeight() + 24 + (vertical() ? 0 : 30) + TITLE; }
 
@@ -191,7 +191,7 @@ public class PackScreen extends Screen {
             }
         }
         Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
-        Ui.gradient(g, x, y, x + w, y + h, 0xF0000000 | t.panel(), 0xF0000000 | PANEL_BOTTOM[theme()]);
+        Art.panel(g, x, y, x + w, y + h, theme());
         if (vertical()) g.text(font, Lang.t("☰ Категории"), x + 8, y + 5, t.text(), false);
         else g.text(font, "☰", x + 6, y + 8, t.text(), false);
 
@@ -301,42 +301,57 @@ public class PackScreen extends Screen {
         return tabBox(tabs().length - 1)[1] - 28 + 17;
     }
 
+    private int pickerWidth() { return Math.min(width - 8, 560); }
+    private int pickerHeight() { return Math.min(height - 8, 310); }
+    private int cardW() { return (pickerWidth() - 26) / 4 - 2; }
+    private int cardH() { return (pickerHeight() - 70) / 2; }
+    private int pickX(int i) { return (width - pickerWidth()) / 2 + 14 + i % 4 * (cardW() + 2); }
+    private int pickY(int i) { return (height - pickerHeight()) / 2 + 38 + i / 4 * (cardH() + 6); }
+
     private void drawPicker(GuiGraphicsExtractor g) {
         g.fill(0, 0, width, height, 0x90000000);
-        int x = width / 2 - 130, y = height / 2 - 119;
-        Ui.round(g, x - 1, y - 1, x + 261, y + 239, 0x70FFFFFF);
-        Ui.round(g, x, y, x + 260, y + 238, 0xF81C2230);
-        g.text(font, Lang.t("Выберите тему"), x + 12, y + 10, 0xFFFFFFFF, false);
-        g.text(font, "✕", x + 244, y + 10, 0xFFFFFFFF, false);
+        int w = pickerWidth(), h = pickerHeight(), x = (width - w) / 2, y = (height - h) / 2;
+        Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
+        Art.panel(g, x, y, x + w, y + h, theme());
+        g.pose().pushMatrix();
+        g.pose().translate(x + 14, y + 12);
+        g.pose().scale(1.5f, 1.5f);
+        g.text(font, Lang.t("Выберите тему"), 0, 0, 0xFFFFFFFF, true);
+        g.pose().popMatrix();
+        g.text(font, "✕", x + w - 18, y + 12, 0xFFFFFFFF, false);
         for (int i = 0; i < THEMES.length; i++) {
-            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 48;
-            boolean over = in(mouseX, mouseY, cx, cy, cx + 120, 46);
-            Ui.round(g, cx - 1, cy - 1, cx + 121, cy + 47,
-                    i == theme() ? 0xFF3DD26A : over ? 0xFFFFFFFF : 0x50FFFFFF);
-            // each card is a small preview of the theme itself
-            Ui.gradient(g, cx, cy, cx + 120, cy + 46, THEMES[i].panel() | 0xFF000000, PANEL_BOTTOM[i] | 0xFF000000);
-            Ui.scenery(g, i, cx, cy, cx + 120, cy + 46);
-            Ui.round(g, cx + 4, cy + 16, cx + 12 + font.width(Lang.t(THEMES[i].name())), cy + 30, 0xA0000000);
-            g.text(font, Lang.t(THEMES[i].name()), cx + 8, cy + 19, 0xFFFFFFFF, false);
+            int cx = pickX(i), cy = pickY(i), cw = cardW(), ch = cardH();
+            boolean over = in(mouseX, mouseY, cx, cy, cx + cw, ch);
+            if (over) cy -= 3;
+            if (i == theme() || over) Ui.glow(g, cx, cy, cx + cw, cy + ch, i == theme() ? 0x3DD26A : 0xFFFFFF);
+            Ui.round(g, cx - 1, cy - 1, cx + cw + 1, cy + ch + 1,
+                    i == theme() ? 0xFF3DD26A : over ? 0xFFFFFFFF : 0x60FFFFFF);
+            // each card is a live preview of the theme itself
+            Art.panel(g, cx, cy, cx + cw, cy + ch, i);
+            if (Particles.handles(i)) Particles.draw(g, i, cx, cy, cx + cw, cy + ch);
+            else Ui.scenery(g, i, cx, cy, cx + cw, cy + ch);
+            String name = Lang.t(THEMES[i].name());
+            Ui.round(g, cx + 6, cy + ch - 22, cx + cw - 6, cy + ch - 6, 0xB0000000);
+            centered(g, name, cx + cw / 2, cy + ch - 18, cw - 14, 0xFFFFFFFF);
         }
-        g.text(font, Lang.t("Активная: " + THEMES[theme()].name()), x + 12, y + 222, 0xFFFFFFFF, false);
-        g.text(font, Lang.t("Сбросить тему"), x + 248 - font.width(Lang.t("Сбросить тему")), y + 222, 0xFFB8C4D8, false);
+        g.text(font, Lang.t("Активная: " + THEMES[theme()].name()), x + 14, y + h - 18, 0xFFFFFFFF, false);
+        g.text(font, Lang.t("Сбросить тему"), x + w - 14 - font.width(Lang.t("Сбросить тему")), y + h - 18,
+                0xFFB8C4D8, false);
     }
 
     private void clickPicker(double mx, double my) {
-        int x = width / 2 - 130, y = height / 2 - 119;
+        int w = pickerWidth(), h = pickerHeight(), x = (width - w) / 2, y = (height - h) / 2;
         for (int i = 0; i < THEMES.length; i++) {
-            int cx = x + 8 + i % 2 * 124, cy = y + 26 + i / 2 * 48;
-            if (in(mx, my, cx, cy, cx + 120, 46)) {
+            if (in(mx, my, pickX(i), pickY(i), pickX(i) + cardW(), cardH())) {
                 config.theme = i;
                 config.save();
                 return;
             }
         }
-        if (in(mx, my, x + 160, y + 218, x + 252, 16)) {
+        if (in(mx, my, x + w - 110, y + h - 22, x + w - 8, 16)) {
             config.theme = 0;
             config.save();
-        } else if (in(mx, my, x + 236, y + 4, x + 256, 20) || !in(mx, my, x, y, x + 260, 238)) {
+        } else if (in(mx, my, x + w - 24, y + 6, x + w - 6, 20) || !in(mx, my, x, y, x + w, h)) {
             picking = false;
         }
     }
@@ -440,8 +455,9 @@ public class PackScreen extends Screen {
         for (int i = 6; i >= 2; i -= 2) {
             Ui.round(g, x1 - i + 2, top() - i + 5, x2 + i + 2, bottom() + i + 3, 0x18000000);
         }
+        Ui.glow(g, x1, top(), x2, bottom(), ThemeArt.RIM[theme()] & 0xFFFFFF);
         Ui.round(g, x1 - 1, top() - 1, x2 + 1, bottom() + 1, ThemeArt.RIM[theme()]);
-        Ui.gradient(g, x1, top(), x2, bottom(), t.panel(), PANEL_BOTTOM[theme()]);
+        Art.panel(g, x1, top(), x2, bottom(), theme());
         ThemeArt.dress(g, theme(), x1, top(), x2, bottom());
         Ui.scenery(g, theme(), x1, top(), x2, bottom());
         Ui.round(g, x1 + 4, top() + 1, x2 - 4, top() + 14, 0x0CFFFFFF);
@@ -472,6 +488,7 @@ public class PackScreen extends Screen {
             int[] r = tabBox(i);
             int bx = gridLeft() + r[0], by = top() + r[1], bw = r[2];
             boolean active = i == 0 ? tab.isEmpty() : tab.equals(tabs()[i]);
+            if (active) Ui.glow(g, bx, by, bx + bw, by + 13, ThemeArt.RIM[theme()] & 0xFFFFFF);
             Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
             Ui.round(g, bx, by, bx + bw, by + 13, active ? t.accent() : t.panel());
             if (in(mouseX, mouseY, bx, by, bx + bw, 13)) Ui.round(g, bx, by, bx + bw, by + 13, 0x30FFFFFF);
@@ -715,26 +732,29 @@ public class PackScreen extends Screen {
         apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
     }
 
-    /** Blocky title in the manner of the game's own logo: dark outline, depth below, lit letters. */
+    /** Slanted two-colour title with a pulsing four-point star. */
     private void logo(GuiGraphicsExtractor g) {
-        String text = "AURORA PACK";
-        int textWidth = font.width(text);
+        String first = "§l§oAURORA ", second = "§l§oPACK";
+        int firstWidth = font.width(first);
+        int total = firstWidth + font.width(second) + 14;
+        int accent = ThemeArt.RIM[theme()] | 0xFF000000;
         g.pose().pushMatrix();
-        g.pose().translate(left() + panelWidth() / 2f - textWidth, top() - (dock() == 1 ? 30 : 0) - 23);
-        g.pose().scale(2f, 2f);
-        for (int depth = 3; depth >= 1; depth--) {
-            g.pose().pushMatrix();
-            g.pose().translate(0, depth * 0.5f);
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) g.text(font, text, dx, dy, 0xFF14141A, false);
-            }
-            g.text(font, text, 0, 0, 0xFF55565E, false);
-            g.pose().popMatrix();
+        g.pose().translate(left() + panelWidth() / 2f - total * 1.5f, top() - (dock() == 1 ? 30 : 0) - 33);
+        g.pose().scale(3f, 3f);
+        // star
+        int size = 4 + (int) (Util.getMillis() / 500 % 2);
+        for (int d = -size; d <= size; d++) {
+            int half = (size - Math.abs(d)) / 3;
+            g.fill(4 - half, 4 + d, 5 + half, 5 + d, accent);
+            g.fill(4 + d, 4 - half, 5 + d, 5 + half, accent);
         }
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) g.text(font, text, dx, dy, 0xFF14141A, false);
+        g.fill(3, 3, 6, 6, 0xFFFFFFFF);
+        for (int d = 1; d >= -1; d -= 2) {
+            g.text(font, first, 14 + d, 1, 0xA0000000, false);
+            g.text(font, second, 14 + firstWidth + d, 1, 0xA0000000, false);
         }
-        g.text(font, text, 0, 0, 0xFFE9EAF0, false);
+        g.text(font, first, 14, 0, 0xFFF4F6FF, true);
+        g.text(font, second, 14 + firstWidth, 0, accent, true);
         g.pose().popMatrix();
     }
 

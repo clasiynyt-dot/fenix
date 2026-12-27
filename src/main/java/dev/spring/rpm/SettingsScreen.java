@@ -33,14 +33,17 @@ public class SettingsScreen extends Screen {
         refresh();
     }
 
-    private int w() { return Math.min(width - 8, 470); }
-    private int h() { return Math.min(height - 8, 260); }
+    private int w() { return Math.min(width - 8, 620); }
+    private int h() { return Math.min(height - 8, 340); }
+    private int half() { return w() * 2 / 5; }
+    private int colW() { return (half() - 24) / 2; }
+    private int step() { return Math.max(24, Math.min(32, (h() - 110) / 4)); }
     private int left() { return (width - w()) / 2; }
     private int top() { return (height - h()) / 2; }
-    private int colorX(int i) { return left() + 10 + i % 2 * 87; }
-    private int colorY(int i) { return top() + 76 + i / 2 * 24; }
-    private int rightX() { return left() + 196; }
-    private int rightW() { return w() - 206; }
+    private int colorX(int i) { return left() + 10 + i % 2 * (colW() + 4); }
+    private int colorY(int i) { return top() + 76 + i / 2 * step(); }
+    private int rightX() { return left() + half() + 8; }
+    private int rightW() { return w() - half() - 18; }
     private int rows() { return Math.max(1, (h() - 144) / 16); }
 
     /** Packs lying in the resourcepacks folder that the mod does not have yet. */
@@ -84,21 +87,24 @@ public class SettingsScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
         int x = left(), y = top(), rx = rightX(), rw = rightW();
-        Ui.round(g, x - 1, y - 1, x + w() + 1, y + h() + 1, 0x60FFFFFF);
-        Ui.round(g, x, y, x + w(), y + h(), 0xF4181A22);
+        int theme = Math.floorMod(config.theme, PackScreen.THEMES.length);
+        ThemeArt.use(theme);
+        Ui.round(g, x - 1, y - 1, x + w() + 1, y + h() + 1, ThemeArt.RIM[theme]);
+        Art.panel(g, x, y, x + w(), y + h(), theme);
+        if (Particles.handles(theme)) Particles.draw(g, theme, x, y, x + w(), y + h());
         g.text(font, Lang.t("Настройки"), x + 10, y + 10, 0xFFFFFFFF, false);
         g.text(font, Lang.t("Язык"), x + 10, y + 26, 0xFFB8C4D8, false);
         for (int i = 0; i < 2; i++) {
-            button(g, x + 10 + i * 87, y + 38, 83, LANGUAGES[i], 0xFF2A3040, config.language == i);
+            button(g, x + 10 + i * (colW() + 4), y + 38, colW(), LANGUAGES[i], 0xFF2A3040, config.language == i);
         }
         g.text(font, Lang.t("Цвет"), x + 10, y + 63, 0xFFB8C4D8, false);
         for (int i = 0; i < Palette.NAMES.length; i++) {
             int color = i == 0 ? 0xFF2A3040 : Palette.ACCENT[i];
-            button(g, colorX(i), colorY(i), 83, Lang.t(Palette.NAMES[i]), color, config.color == i);
+            button(g, colorX(i), colorY(i), colW(), Lang.t(Palette.NAMES[i]), color, config.color == i);
         }
-        button(g, x + 10, y + h() - 26, 170, Lang.t("Назад"), 0xFF2A3040, false);
+        button(g, x + 10, y + h() - 26, half() - 20, Lang.t("Назад"), 0xFF2A3040, false);
 
-        g.fill(x + 188, y + 8, x + 189, y + h() - 8, 0x60FFFFFF);
+        g.fill(x + half(), y + 8, x + half() + 1, y + h() - 8, 0x60FFFFFF);
         g.text(font, Lang.t("Добавить свой ресурспак в мод"), rx, y + 10, 0xFFFFFFFF, false);
         button(g, rx, y + 24, rw, "◀ " + categoryName(category) + " ▶", 0xFF2A3040, false);
         // drop zone with a dashed border
@@ -131,7 +137,7 @@ public class SettingsScreen extends Screen {
         double x = event.x(), y = event.y();
         int l = left(), t = top(), rx = rightX(), rw = rightW();
         for (int i = 0; i < 2; i++) {
-            if (in(x, y, l + 10 + i * 87, t + 38, 83, 18)) {
+            if (in(x, y, l + 10 + i * (colW() + 4), t + 38, colW(), 18)) {
                 config.language = i;
                 Lang.english = i == 1;
                 config.save();
@@ -139,7 +145,7 @@ public class SettingsScreen extends Screen {
             }
         }
         for (int i = 0; i < Palette.NAMES.length; i++) {
-            if (in(x, y, colorX(i), colorY(i), 83, 18)) {
+            if (in(x, y, colorX(i), colorY(i), colW(), 18)) {
                 config.color = i;
                 Palette.apply(config);
                 config.save();
@@ -155,7 +161,7 @@ public class SettingsScreen extends Screen {
         if (in(x, y, rx, t + 24, rw, 18)) {
             int count = PackScreen.CATEGORIES.length + config.categories.size();
             category = Math.floorMod(category + (x < rx + rw / 2.0 ? -1 : 1), count);
-        } else if (in(x, y, l + 10, t + h() - 26, 170, 18)) {
+        } else if (in(x, y, l + 10, t + h() - 26, half() - 20, 18)) {
             onClose();
         } else if (in(x, y, rx, t + h() - 26, rw / 2 - 2, 18)) {
             FriendScreen.open(minecraft.getResourcePackDirectory(), false);
