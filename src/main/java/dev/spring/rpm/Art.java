@@ -46,6 +46,8 @@ final class Art {
     /** A rounded panel with slowly flowing, shimmering colours. */
     static void panel(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int theme) {
         Ui.round(g, x1, y1, x2, y2, PackScreen.THEMES[theme].panel() | 0xE8000000);
+        // a colour picked in the settings keeps the plain flowing look
+        if (!Palette.picked()) Decor.draw(g, theme, x1 + 1, y1 + 1, x2 - 1, y2 - 1);
         int accent = PackScreen.THEMES[theme].accent() & 0xFFFFFF;
         // a colour picked in the settings replaces the theme's own three
         boolean picked = Palette.picked();
@@ -56,12 +58,11 @@ final class Art {
             int step = (int) phase % 3;
             int rgb = blend(colors[step], colors[(step + 1) % 3], phase - (int) phase);
             double shine = Math.pow(Math.max(0, Math.sin((y / 256.0 * 2 - x / 128.0) * Math.PI * 2)), 8);
-            return (int) (52 + shine * 36) << 24 | rgb;
+            return (int) (20 + shine * 26) << 24 | rgb;
         });
         int width = x2 - x1 - 6, height = y2 - y1 - 6;
         if (width <= 0 || height <= 0) return;
         float offset = (Util.getMillis() % 9000) / 9000f * height;
         g.blit(RenderPipelines.GUI_TEXTURED, id, x1 + 3, y1 + 3, 0, offset, width, height, width, height * 2);
-        Decor.draw(g, theme, x1, y1, x2, y2);
     }
 }

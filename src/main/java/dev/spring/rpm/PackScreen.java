@@ -739,7 +739,9 @@ public class PackScreen extends Screen {
         int total = firstWidth + font.width(second) + 14;
         int accent = ThemeArt.RIM[theme()] | 0xFF000000;
         g.pose().pushMatrix();
-        g.pose().translate(left() + panelWidth() / 2f - total * 1.5f, top() - (dock() == 1 ? 30 : 0) - 33);
+        // centred over the window and the category panel together
+        float centre = (Math.min(left(), sideX()) + Math.max(right(), sideX() + sideW())) / 2f;
+        g.pose().translate(centre - total * 1.5f, top() - (dock() == 1 ? 30 : 0) - 33);
         g.pose().scale(3f, 3f);
         // star
         int size = 4 + (int) (Util.getMillis() / 500 % 2);
