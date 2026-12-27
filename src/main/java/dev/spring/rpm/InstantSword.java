@@ -41,8 +41,18 @@ final class InstantSword {
     private static TextureAtlasSprite painted;
 
     /** True if everything the pack changes is an item picture. */
-    static boolean supports(String pack) {
-        return !read(pack).isEmpty();
+    static boolean supports(String pack, boolean force) {
+        Map<String, byte[]> found = read(pack, force);
+        if (!force) return !found.isEmpty();
+        // with other files skipped, at least one of the game's own items has to change
+        try {
+            return found.keySet().stream().anyMatch(key -> {
+                Identifier id = Identifier.withDefaultNamespace(key);
+                return key.startsWith("item/") && atlas(AtlasIds.ITEMS).getSprite(id).contents().name().equals(id);
+            });
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private static boolean swappable(String key) {
@@ -65,7 +75,7 @@ final class InstantSword {
     }
 
     /** Item pictures of a pack. Empty if any part of it needs a normal reload. */
-    private static Map<String, byte[]> read(String pack) {
+    private static Map<String, byte[]> read(String pack, boolean lenient) {
         Map<String, byte[]> result = new HashMap<>();
         Path path = Minecraft.getInstance().getResourcePackDirectory().resolve(pack);
         try {
@@ -73,8 +83,8 @@ final class InstantSword {
                 try (var walk = Files.walk(path)) {
                     for (Path file : walk.filter(Files::isRegularFile).toList()) {
                         String entry = path.relativize(file).toString().replace('\\', '/');
-                        if (needsReload(entry)) return Map.of();
-                        if (entry.startsWith(TEXTURES) && entry.endsWith(".png")) {
+                        if (!lenient && needsReload(entry)) return Map.of();
+                        if (entry.startsWith(TEXTURES) && entry.endsWith(".png") && swappable(name(entry))) {
                             result.put(name(entry), Files.readAllBytes(file));
                         }
                     }
@@ -83,8 +93,9 @@ final class InstantSword {
                 try (ZipFile zip = new ZipFile(path.toFile())) {
                     for (ZipEntry entry : java.util.Collections.list(zip.entries())) {
                         if (entry.isDirectory()) continue;
-                        if (needsReload(entry.getName())) return Map.of();
-                        if (!entry.getName().startsWith(TEXTURES) || !entry.getName().endsWith(".png")) continue;
+                        if (!lenient && needsReload(entry.getName())) return Map.of();
+                        if (!entry.getName().startsWith(TEXTURES) || !entry.getName().endsWith(".png")
+                                || !swappable(name(entry.getName()))) continue;
                         try (InputStream in = zip.getInputStream(entry)) {
                             result.put(name(entry.getName()), in.readAllBytes());
                         }
@@ -97,10 +108,17 @@ final class InstantSword {
         return result;
     }
 
+    /** Item pictures a pack redraws, used to tell whether two packs fight over the same thing. */
+    static Set<String> items(String pack) {
+        Set<String> result = new HashSet<>(read(pack, true).keySet());
+        result.removeIf(key -> !key.startsWith("item/"));
+        return result;
+    }
+
     /** Later packs win, the same order the game uses. */
     private static void collect(List<String> packs) {
         images.clear();
-        for (String pack : packs) images.putAll(read(pack));
+        for (String pack : packs) images.putAll(read(pack, true));
     }
 
     /** Puts these packs on; items no longer covered get the game's picture back. */

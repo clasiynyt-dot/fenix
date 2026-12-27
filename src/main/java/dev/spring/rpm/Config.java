@@ -48,6 +48,8 @@ public class Config {
     public int language;
     /** Index in Palette, 0 keeps the theme colours. */
     public int color;
+    /** Swap item pictures at once even if the pack has other files (3D models are then skipped). */
+    public boolean alwaysFast = true;
     /** Packs shown without a reload, lowest priority first. */
     public List<String> instant = new ArrayList<>();
     public List<String> categories = new ArrayList<>();

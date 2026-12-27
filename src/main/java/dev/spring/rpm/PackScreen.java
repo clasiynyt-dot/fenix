@@ -658,6 +658,7 @@ public class PackScreen extends Screen {
             drop(e, event.x(), event.y());
         } else {
             e.selected = !e.selected;
+            if (e.selected) exclusive(e);
             focus = e;
         }
         config.save();
@@ -703,6 +704,7 @@ public class PackScreen extends Screen {
             config.packs.add(entry);
         }
         entry.selected = true;
+        exclusive(entry);
         focus = entry;
         category = target;
         cross = false;
@@ -802,6 +804,10 @@ public class PackScreen extends Screen {
     protected void init() {
         // the window may have been resized
         laidOut = null;
+        for (int i = config.packs.size() - 1; i >= 0; i--) {
+            if (config.packs.get(i).selected) exclusive(config.packs.get(i));
+        }
+        config.save();
         if (pane == null) pane = new CrosshairPane(this, config);
         search = new EditBox(font, 0, 0, 150, 16, Component.literal("Поиск"));
         search.setMaxLength(32);
@@ -1004,12 +1010,33 @@ public class PackScreen extends Screen {
         java.util.Collections.swap(config.packs, a, b);
     }
 
+    /** Talismans, swords, maces, items and apple skins: single pictures that can always be swapped. */
+    private static final List<Integer> ITEM_CATEGORIES = List.of(0, 2, 3, 4, 9);
+
+    /** Leaves only this pack selected among those that change the same thing. */
+    private void exclusive(Config.Entry chosen) {
+        for (Config.Entry other : config.packs) {
+            if (other == chosen || !other.selected || other.category != chosen.category) continue;
+            // "Items" holds different things: apple and pearl may be on together
+            if (chosen.category == 4 && different(chosen, other)) continue;
+            other.selected = false;
+        }
+    }
+
+    private static boolean different(Config.Entry a, Config.Entry b) {
+        java.util.Set<String> mine = InstantSword.items(a.file);
+        java.util.Set<String> theirs = InstantSword.items(b.file);
+        if (mine.isEmpty() || theirs.isEmpty()) return !java.util.Objects.equals(a.sub, b.sub);
+        return java.util.Collections.disjoint(mine, theirs);
+    }
+
     private void apply(List<String> wanted) {
         // packs that only redraw items are painted in place instead of being loaded
         List<String> chosen = new ArrayList<>(wanted);
         List<String> instant = new ArrayList<>();
         for (Config.Entry e : config.packs) {
-            if (chosen.contains(e.id()) && InstantSword.supports(e.file)) {
+            if (chosen.contains(e.id()) && InstantSword.supports(e.file,
+                    config.alwaysFast && ITEM_CATEGORIES.contains(e.category))) {
                 chosen.remove(e.id());
                 instant.add(e.file);
             }
