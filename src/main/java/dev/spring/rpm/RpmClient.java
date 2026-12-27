@@ -9,6 +9,8 @@ import org.lwjgl.sdl.SDLScancode;
 
 public class RpmClient implements ClientModInitializer {
     private static Config library;
+    /** Set after pictures were swapped, read by the GUI renderer. */
+    public static boolean redrawIcons;
 
     /** Pack ids look like "file/name.zip". */
     public static boolean isInLibrary(String id) {

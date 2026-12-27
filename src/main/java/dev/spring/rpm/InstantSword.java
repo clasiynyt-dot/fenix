@@ -169,6 +169,7 @@ final class InstantSword {
             }
             touched.clear();
             touched.addAll(images.keySet());
+            RpmClient.redrawIcons = true;
             return true;
         } catch (IOException | RuntimeException | LinkageError e) {
             LoggerFactory.getLogger("rpm").error("Instant swap failed", e);
