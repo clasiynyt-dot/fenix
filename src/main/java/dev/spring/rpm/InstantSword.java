@@ -43,7 +43,7 @@ final class InstantSword {
     /** True if everything the pack changes is an item picture. */
     static boolean supports(String pack, boolean force) {
         Map<String, byte[]> found = read(pack, force);
-        if (!force) return !found.isEmpty();
+        if (!force) return !found.isEmpty() && exact(found);
         // with other files skipped, at least one of the game's own items has to change
         try {
             return found.keySet().stream().anyMatch(key -> {
@@ -106,6 +106,39 @@ final class InstantSword {
             return Map.of();
         }
         return result;
+    }
+
+    /**
+     * True if painting in place looks the same as loading the pack: no picture is larger than the game's
+     * slot for it, and item outlines match, because the shape in the hand is built from the old outline.
+     */
+    private static boolean exact(Map<String, byte[]> found) {
+        for (Map.Entry<String, byte[]> picture : found.entrySet()) {
+            String key = picture.getKey();
+            boolean item = key.startsWith("item/");
+            if (!item && !key.startsWith("block/")) continue;
+            try (NativeImage mine = NativeImage.read(new ByteArrayInputStream(picture.getValue()));
+                 InputStream in = original(key)) {
+                if (in == null) continue;
+                try (NativeImage theirs = NativeImage.read(in)) {
+                    if (mine.getWidth() > theirs.getWidth()) return false;
+                    if (item && !sameOutline(mine, theirs)) return false;
+                }
+            } catch (IOException | RuntimeException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean sameOutline(NativeImage a, NativeImage b) {
+        if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return false;
+        for (int y = 0; y < a.getHeight(); y++) {
+            for (int x = 0; x < a.getWidth(); x++) {
+                if (a.getPixel(x, y) >>> 24 == 0 != (b.getPixel(x, y) >>> 24 == 0)) return false;
+            }
+        }
+        return true;
     }
 
     /** Item pictures a pack redraws, used to tell whether two packs fight over the same thing. */

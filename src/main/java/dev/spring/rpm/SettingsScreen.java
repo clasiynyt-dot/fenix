@@ -103,7 +103,7 @@ public class SettingsScreen extends Screen {
             button(g, colorX(i), colorY(i), colW(), Lang.t(Palette.NAMES[i]), color, config.color == i);
         }
         button(g, x + 10, y + 76 + 4 * step(), half() - 20,
-                Lang.t(config.alwaysFast ? "Всегда быстро: ВКЛ" : "Всегда быстро: ВЫКЛ"), 0xFF2A3040, config.alwaysFast);
+                Lang.t(config.fastAnyway ? "Быстро, не точно: ВКЛ" : "Быстро, не точно: ВЫКЛ"), 0xFF2A3040, config.fastAnyway);
         button(g, x + 10, y + h() - 26, half() - 20, Lang.t("Назад"), 0xFF2A3040, false);
 
         g.fill(x + half(), y + 8, x + half() + 1, y + h() - 8, 0x60FFFFFF);
@@ -161,7 +161,7 @@ public class SettingsScreen extends Screen {
             }
         }
         if (in(x, y, l + 10, t + 76 + 4 * step(), half() - 20, 18)) {
-            config.alwaysFast = !config.alwaysFast;
+            config.fastAnyway = !config.fastAnyway;
             config.save();
         } else if (in(x, y, rx, t + 24, rw, 18)) {
             int count = PackScreen.CATEGORIES.length + config.categories.size();

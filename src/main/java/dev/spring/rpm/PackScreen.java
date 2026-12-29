@@ -606,11 +606,10 @@ public class PackScreen extends Screen {
         } else {
             Previews.Preview p = Previews.get(e.file, e.category);
             if (p.icon() != null) {
-                icon(g, p, x + 10, y + 8);
+                icon(g, p, x + 10, y + 12);
             } else {
                 centered(g, "?", x + 26, y + 20, 48, t.text());
             }
-            centered(g, title(e), x + 26, y + 45, 48, t.text());
         }
         if (active) g.text(font, "✔", x + 43, y + 2, 0xFFFFFFFF, false);
         if (over && e != null) {
@@ -798,8 +797,6 @@ public class PackScreen extends Screen {
                 icon(g, p, cx - 16, y);
                 y += 36;
             }
-            centered(g, title(focus), cx, y, x2 - x1, t.text());
-            if (y + 22 < bottom() - 44) centered(g, p.description(), cx, y + 11, x2 - x1, t.text() & 0xB0FFFFFF);
         }
     }
 
@@ -1039,7 +1036,7 @@ public class PackScreen extends Screen {
         List<String> instant = new ArrayList<>();
         for (Config.Entry e : config.packs) {
             if (chosen.contains(e.id()) && InstantSword.supports(e.file,
-                    config.alwaysFast && ITEM_CATEGORIES.contains(e.category))) {
+                    config.fastAnyway && ITEM_CATEGORIES.contains(e.category))) {
                 chosen.remove(e.id());
                 instant.add(e.file);
             }
