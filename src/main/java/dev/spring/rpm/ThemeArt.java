@@ -18,10 +18,10 @@ final class ThemeArt {
     static void use(int theme) {
         if (theme != current) {
             previous = current;
-            current = theme;
+            current = theme % RIM.length;
             changed = Util.getMillis();
         }
-        Ui.corner = SHAPES[theme];
+        Ui.corner = SHAPES[theme % SHAPES.length];
     }
 
     private static int alpha(int rgb, double a) {

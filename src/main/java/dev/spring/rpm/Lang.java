@@ -39,7 +39,17 @@ final class Lang {
             Зеркало: ВЫКЛ=Mirror: OFF|Сохранить и надеть=Save and apply|Отмена=Undo|Очистить=Clear|Талисман=Totem|\
             Меч=Sword|Булава=Mace|Золотое яблоко=Golden apple|Перка=Pearl|Нагрудник=Chestplate|\
             ЛКМ рисовать, ПКМ стереть, Ctrl+Z отмена=Left draws, right erases, Ctrl+Z undoes|\
-            Новая категория=New category|Фиолетовый=Purple|Быстро, не точно: ВКЛ=Fast, not exact: ON|\
+            Новая категория=New category|Конфиги=Configs|Каталог=Catalog|Избранные=Favorites|\
+            Выбери карточку=Pick a card|Готово=Done|⌨ Клавиша=⌨ Key|Времена года=Seasons|Кастомные=Custom themes|\
+            Жидкий хром=Liquid chrome|Багровый=Crimson|Фиалковый=Violet|Океан=Ocean|Изумруд=Emerald|Закат=Sunset|\
+            Золото=Gold|Сакура=Sakura|+ Создать конфиг из выбранных паков=+ Create a config from selected packs|\
+            паков: =packs: |Конфигов пока нет=No configs yet|Перетащи сюда ZIP от друга, чтобы добавить=Drop a friend's ZIP here|\
+            Выбери конфиг слева=Pick a config on the left|Переделать (взять выбранное)=Update from selection|\
+            Переименовать=Rename|Скинуть другу=Share with a friend|Точно удалить?=Really delete?|Удалить=Delete|\
+            Имя конфига=Config name|Новое имя=New name|Сохранить=Save|Конфиг сохранён=Config saved|\
+            Конфиг применён: =Config applied: |Конфиг обновлён=Config updated|Конфиг удалён=Config deleted|\
+            Конфиг добавлен: =Config added: |Это не конфиг=Not a config|Не получилось=It did not work|\
+            Такое имя уже есть=That name exists|Здесь пока пусто=Nothing here yet|Фиолетовый=Purple|Быстро, не точно: ВКЛ=Fast, not exact: ON|\
             Быстро, не точно: ВЫКЛ=Fast, not exact: OFF|Мои паки=My packs|Весенняя=Spring|Неоновая=Neon|Сменено без загрузки=Changed without loading|Паков с обычной загрузкой: =Packs loaded the normal way: |\
             Мгновенная смена не сработала=Instant change failed|Добавить свой ресурспак в мод=Add your own resource pack|\
             ⇩ Перетащи сюда ZIP-файл=⇩ Drop a ZIP file here|Или нажми на пак из папки:=Or click a pack from the folder:|\

@@ -3,379 +3,149 @@ package dev.spring.rpm;
 import com.google.gson.Gson;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
-import org.slf4j.LoggerFactory;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
+/**
+ * The menu: title and navigation on top, categories on the left, cards in the middle, preview on the right.
+ * Everything is laid out on a 960x540 canvas that is scaled to fit the window.
+ */
 public class PackScreen extends Screen {
     static final String[] CATEGORIES = {"Индикация", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
             "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky"};
+    private static final String[] ITEM_TABS = {"Чарки", "Гэплы", "Морковь", "Хорус", "Трапки", "Трезубец",
+            "Перлы", "Опыт"};
 
     record Theme(String name, int panel, int item, int accent, int text) {}
 
-    static final Theme[] THEMES = {
-            new Theme("Прозрачная", 0xD8333948, 0x28FFFFFF, 0xFF6C748E, 0xFFF4F7FF),
-            new Theme("Зимняя", 0xF4152B57, 0x30BFDcFF, 0xFF2E6FD0, 0xFFF2F8FF),
-            new Theme("Летняя", 0xF4132E12, 0x28C8FF90, 0xFF4E961C, 0xFFF4FFE8),
-            new Theme("Чёрно-серая", 0xF4111113, 0x24FFFFFF, 0xFF6E6E76, 0xFFEDEDF0),
-            new Theme("Осенняя", 0xF43A1B0A, 0x30FFB060, 0xFFC26A0C, 0xFFFFF0D8),
-            new Theme("Хэллоуин", 0xF0180A2E, 0x40B070FF, 0xFFE8660C, 0xFFFFE8CC),
-            new Theme("Весенняя", 0xF4322736, 0x30FFC0E0, 0xFFC04E8A, 0xFFFFF0F8),
-            new Theme("Неоновая", 0xF4071A34, 0x2430C8FF, 0xFF0A80C4, 0xFFEAFBFF)};
-    /** Second gradient colour of each theme. */
-    static final int[] PANEL_BOTTOM = {0xD8232834, 0xF40C1A3A, 0xF40A1A08, 0xF42C2C31, 0xF41E0D05, 0xF0451C12, 0xF4241F2A, 0xF4030C1D};
+    private static Theme theme(String name, int accent) {
+        return new Theme(name, 0xD40B0B10, 0x14FFFFFF, accent, 0xFFFFFFFF);
+    }
+
+    // 0..7 are the seasons tab, 8..15 the custom tab
+    static final Theme[] THEMES = {theme("Прозрачная", 0xFFE8ECF8), theme("Зимняя", 0xFF9CD4FF),
+            theme("Летняя", 0xFFB8F56A), theme("Чёрно-серая", 0xFFC8C8D0), theme("Осенняя", 0xFFFFB84A),
+            theme("Хэллоуин", 0xFFFF9A3C), theme("Весенняя", 0xFFFFA8D4), theme("Неоновая", 0xFF4FE8FF),
+            theme("Жидкий хром", 0xFFFFFFFF), theme("Багровый", 0xFFFF6B7C), theme("Фиалковый", 0xFFC4A0FF),
+            theme("Океан", 0xFF7FDCFF), theme("Изумруд", 0xFF8CF5BC), theme("Закат", 0xFFFFC080),
+            theme("Золото", 0xFFFFD970), theme("Сакура", 0xFFFFC8E0)};
+    static final int[] PANEL_BOTTOM = new int[THEMES.length];
+
+    /** Talismans, swords, maces, items and apple skins: single pictures. */
+    private static final List<Integer> ITEM_CATEGORIES = List.of(0, 2, 3, 4, 9);
+    private static final int CATALOG = 0;
+    private static final int FAVORITES = 1;
+    private static final int CONFIGS = 2;
+    private static final int ROWS = 19;
 
     private final Config config;
-    private int category;
-    int scroll;
-    /** Pack waiting for a new category, or null. */
-    private Config.Entry moving;
-    /** Sidebar icons in category order; the last one belongs to crosshairs. */
     private final ItemStack[] icons = Stream.of(Items.TOTEM_OF_UNDYING, Items.DIAMOND_CHESTPLATE,
             Items.DIAMOND_SWORD, Items.MACE, Items.STICK, Items.SHIELD, Items.ENCHANTED_BOOK, Items.FLINT_AND_STEEL,
             Items.CHEST, Items.APPLE, Items.WRITABLE_BOOK, Items.FIREWORK_ROCKET, Items.GLOWSTONE_DUST,
-            Items.GRASS_BLOCK, Items.ENDER_PEARL, Items.SPYGLASS).map(ItemStack::new).toArray(ItemStack[]::new);
-    private final long opened = Util.getMillis();
-    private long switched = opened;
-    private long closing;
-    private int mouseX;
-    private int mouseY;
-    private int sideScroll;
-    private Config.Entry focus;
-    /** Tab inside the open category; empty means "all". */
-    String tab = "";
-    private boolean picking;
+            Items.GRASS_BLOCK, Items.ENDER_PEARL).map(ItemStack::new).toArray(ItemStack[]::new);
+
+    private int page = CATALOG;
     private boolean cross;
-    private CrosshairPane pane;
-    private EditBox search;
-    private boolean movingWindow;
-    private double grabX;
-    private double grabY;
+    private int category;
+    String tab = "";
+    int scroll;
+    private int sideScroll;
+    String status = "";
+    private String notice = "";
+    private long notifiedAt;
+    private Config.Entry focus;
+    private Config.Entry moving;
     private Config.Entry dragEntry;
     private boolean dragging;
-    private final Map<Config.Entry, float[]> places = new HashMap<>();
-    private long pressedAt;
+    private boolean picking;
+    private int pickTab;
+    private boolean sharing;
+    private long closing;
+    private CrosshairPane pane;
+    private List<Presets.Preset> presets = List.of();
+    private int preset = -1;
+    private boolean confirmDelete;
+
+    // canvas placement, recomputed every frame
+    private float scale = 1;
+    private float originX;
+    private float originY;
+    private double mx;
+    private double my;
     private double pressX;
     private double pressY;
-    private static final String[] ITEM_TABS = {"Чарки", "Гэплы", "Морковь", "Хорус", "Трапки",
-            "Трезубец", "Перлы", "Опыт"};
-    private static final String[] NO_TABS = {};
-    private long notifiedAt;
-    private String notice = "";
-    private final ItemStack customIcon = new ItemStack(Items.NAME_TAG);
-    String status = "Перетащите ZIP в окно игры";
 
     public PackScreen(Config config) {
-        super(Component.literal("skins"));
+        super(Component.literal("Aurora Pack"));
         this.config = config;
     }
 
-    /* Layout: the window and a separate category panel docked left, top, bottom or right of it. */
-    private static final int SIDE = 104;
-    private static final int TITLE = 36;
-    private static final String[] DOCKS = {"слева", "сверху", "снизу", "справа"};
-    private final float[] anim = new float[8];
-    private final float[] goal = new float[8];
-    private boolean placed;
-    private boolean movingSide;
-
-    private int dock() { return Math.floorMod(config.dock, 4); }
-    private boolean vertical() { return dock() == 0 || dock() == 3; }
-    private int goalWidth() { return vertical() ? Math.min(width - SIDE - 14, 500) : Math.min(width - 8, 600); }
-    private int goalHeight() { return Math.min(height - (vertical() ? 66 : 96), 290); }
-    private int blockWidth() { return goalWidth() + (vertical() ? SIDE + 6 : 0); }
-    private int blockHeight() { return goalHeight() + 24 + (vertical() ? 0 : 30) + TITLE; }
-
-    /** Moves the window and the category panel a step towards their places. */
-    private void animate() {
-        int roomX = Math.max(0, (width - blockWidth()) / 2);
-        int roomY = Math.max(0, (height - blockHeight()) / 2);
-        int bx = roomX + Math.clamp(config.offsetX, -roomX, roomX);
-        int by = roomY + Math.clamp(config.offsetY, -roomY, roomY);
-        int w = goalWidth(), h = goalHeight();
-        int x = bx + (dock() == 0 ? SIDE + 6 : 0);
-        int y = by + TITLE + (dock() == 1 ? 30 : 0);
-        goal[0] = x;
-        goal[1] = y;
-        goal[2] = w;
-        goal[3] = h;
-        goal[4] = dock() == 0 ? bx : dock() == 3 ? x + w + 6 : x;
-        goal[5] = dock() == 1 ? by + TITLE : dock() == 2 ? y + h + 26 : y;
-        goal[6] = vertical() ? SIDE : w;
-        goal[7] = vertical() ? h : 24;
-        if (movingSide) {
-            goal[4] = mouseX - 12;
-            goal[5] = mouseY - 7;
-        }
-        for (int i = 0; i < 8; i++) {
-            float step = goal[i] - anim[i];
-            anim[i] = !placed || Math.abs(step) < 0.6f ? goal[i] : anim[i] + step * 0.2f;
-        }
-        placed = true;
-        if (Math.round(anim[2]) != Math.round(goal[2])) laidOut = null;
-    }
-
-    private int panelWidth() { return Math.round(anim[2]); }
-    private int panelHeight() { return Math.round(anim[3]); }
-    private int left() { return Math.round(anim[0]); }
-    int right() { return left() + panelWidth(); }
-    private int slide() {
-        float shown = closing == 0 ? Ui.ease(opened, 220) : 1 - Ui.ease(closing, 160);
-        return Math.round((1 - shown) * height);
-    }
-    int top() { return Math.round(anim[1]) + slide(); }
-    private int sideX() { return Math.round(anim[4]); }
-    private int sideY() { return Math.round(anim[5]) + slide(); }
-    private int sideW() { return Math.round(anim[6]); }
-    private int sideH() { return Math.round(anim[7]); }
-    /** How many categories fit into the panel. */
-    private int sideSlots() {
-        return Math.max(1, vertical() ? (sideH() - 20) / 13 : (sideW() - 24) / 22);
-    }
-
-    /** x, y, width and height of one visible category. */
-    private int[] cell(int slot) {
-        return vertical() ? new int[] {sideX() + 4, sideY() + 17 + slot * 13, sideW() - 8, 12}
-                : new int[] {sideX() + 19 + slot * 22, sideY() + 2, 20, 20};
-    }
-
-    /** Category under the point, or -1. */
-    private int categoryAt(double x, double y) {
-        for (int slot = 0; slot < sideSlots() && sideScroll + slot < sideCount(); slot++) {
-            int[] c = cell(slot);
-            if (in(x, y, c[0], c[1], c[0] + c[2], c[3])) return sideScroll + slot;
-        }
-        return -1;
-    }
-
-    private void smallIcon(GuiGraphicsExtractor g, ItemStack icon, float x, float y, float scale) {
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(scale, scale);
-        g.item(icon, 0, 0);
-        g.pose().popMatrix();
-    }
-
-    /** Every dock position has its own look. */
-    private void drawSide(GuiGraphicsExtractor g, Theme t) {
-        int x = sideX(), y = sideY(), w = sideW(), h = sideH(), dock = dock();
-        if (movingSide) {
-            // show where the panel will land
-            for (int i = 0; i < 4; i++) {
-                int color = i == dockAt(mouseX, mouseY) ? 0xC0FF5A48 : 0x40FF5A48;
-                int zx = i == 0 ? left() - 14 : i == 3 ? right() + 4 : left() + 20;
-                int zy = i == 1 ? top() - 14 : i == 2 ? top() + panelHeight() + 28 : top() + 20;
-                boolean tall = i == 0 || i == 3;
-                Ui.round(g, zx, zy, zx + (tall ? 10 : panelWidth() - 40), zy + (tall ? panelHeight() - 40 : 10), color);
-            }
-        }
-        Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
-        Art.panel(g, x, y, x + w, y + h, theme());
-        if (vertical()) g.text(font, Lang.t("☰ Категории"), x + 8, y + 5, t.text(), false);
-        else g.text(font, "☰", x + 6, y + 8, t.text(), false);
-
-        sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - sideSlots()));
-        int hovered = -1;
-        for (int slot = 0; slot < sideSlots() && sideScroll + slot < sideCount(); slot++) {
-            int i = sideScroll + slot;
-            int[] c = cell(slot);
-            int cx = c[0], cy = c[1], cw = c[2], ch = c[3];
-            boolean chosen = i == (cross ? crosshairRow() : category);
-            boolean over = in(mouseX, mouseY, cx, cy, cx + cw, ch);
-            if (over) hovered = slot;
-            switch (dock) {
-                case 0 -> { // left: a pill that sticks out towards the window
-                    if (chosen) {
-                        Ui.round(g, cx - 2, cy, cx + cw + 8, cy + ch, 0xF0000000 | t.accent());
-                    } else if (over) {
-                        Ui.round(g, cx, cy, cx + cw, cy + ch, t.item());
-                    }
-                }
-                case 1 -> { // top: a ribbon with a glowing underline
-                    if (over) Ui.round(g, cx, cy, cx + cw, cy + ch, t.item());
-                    if (chosen) {
-                        Ui.glow(g, cx + 3, cy + ch - 3, cx + cw - 3, cy + ch - 1, t.accent() & 0xFFFFFF);
-                        g.fill(cx + 3, cy + ch - 3, cx + cw - 3, cy + ch - 1, 0xFF000000 | t.accent());
-                    }
-                }
-                case 2 -> { // bottom: a dock where the icon under the cursor grows
-                    if (chosen) g.fill(cx + 8, cy + ch - 1, cx + 12, cy + ch + 1, 0xFFFFFFFF);
-                }
-                default -> { // right: separate chips with a coloured edge
-                    Ui.round(g, cx, cy, cx + cw, cy + ch, chosen ? 0xF0000000 | t.accent() : t.item());
-                    g.fill(cx + cw - 3, cy + 2, cx + cw - 1, cy + ch - 2, chosen || over ? 0xFFFFFFFF : 0x50FFFFFF);
-                }
-            }
-            ItemStack icon = sideIcon(i);
-            float scale = vertical() ? 0.75f : dock == 2 && over ? 1.4f : 1f;
-            float ix = vertical() ? cx + 2 : cx + 10 - 8 * scale;
-            float iy = vertical() ? cy : dock == 2 && over ? cy - 6 : cy + 2;
-            if (icon != null) smallIcon(g, icon, ix, iy, scale);
-            else g.text(font, "+", cx + (vertical() ? 5 : 7), cy + (vertical() ? 2 : 6), t.text(), false);
-            if (vertical()) {
-                g.text(font, fit(Lang.t(sideLabel(i)), cw - 24), cx + 16, cy + 2, t.text(), false);
-                if (isCustom(i)) g.text(font, "✕", cx + cw - 9, cy + 2, t.text(), false);
-            } else if (isCustom(i) && over) {
-                g.text(font, "✕", cx + cw - 6, cy, 0xFFFF7060, false);
-            }
-        }
-        if (!vertical() && hovered >= 0) {
-            String label = Lang.t(sideLabel(sideScroll + hovered));
-            int[] c = cell(hovered);
-            int lw = font.width(label) + 8;
-            int lx = Math.clamp(c[0] + 10 - lw / 2, 2, Math.max(2, width - lw - 2));
-            int ly = dock == 1 ? y + h + 2 : y - 16;
-            Ui.round(g, lx, ly, lx + lw, ly + 12, 0xF0101420);
-            g.text(font, label, lx + 4, ly + 2, 0xFFFFFFFF, false);
-        }
-    }
-
-    private int dockAt(double x, double y) {
-        double dx = (x - (left() + panelWidth() / 2.0)) / panelWidth();
-        double dy = (y - (top() + panelHeight() / 2.0)) / panelHeight();
-        if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 0 : 3;
-        return dy < 0 ? 1 : 2;
-    }
-
-    private int bottom() { return top() + panelHeight(); }
-    private int sideWidth() { return panelWidth() >= 440 ? 130 : 110; }
-    /** Right edge of the library window; the preview window starts after a gap. */
-    int mainRight() { return right() - sideWidth() - 8; }
-    private int gridLeft() { return left() + 8; }
-    int columns() { return Math.max(1, (mainRight() - gridLeft() - 2) / 56); }
-    int gridRows() { return Math.max(1, (panelHeight() - 48 - tabsHeight()) / 60); }
-    int tileX(int i) { return gridLeft() + i % columns() * 56; }
-    int tileY(int i) { return top() + 28 + tabsHeight() + i / columns() * 60; }
-
-    private String[] tabs() {
-        if (cross) return CrosshairPane.FILTERS;
-        return category == 4 ? ITEM_TABS : NO_TABS;
-    }
-
-    private String[] laidOut;
-    private int[][] layout;
-
-    /** Tabs wrap onto new lines; returns x, y (relative to the window) and width of one tab. */
-    private int[] tabBox(int index) {
-        String[] tabs = tabs();
-        if (laidOut != tabs) {
-            laidOut = tabs;
-            layout = new int[tabs.length][];
-            int x = 0, y = 28;
-            for (int i = 0; i < tabs.length; i++) {
-                int w = font.width(Lang.t(tabs[i])) + 10;
-                if (x + w > mainRight() - gridLeft() - 4) {
-                    x = 0;
-                    y += 15;
-                }
-                layout[i] = new int[] {x, y, w};
-                x += w + 3;
-            }
-        }
-        return layout[index];
-    }
-
-    private int tabsHeight() {
-        if (tabs().length == 0) return 0;
-        return tabBox(tabs().length - 1)[1] - 28 + 17;
-    }
-
-    private int pickerWidth() { return Math.min(width - 8, 560); }
-    private int pickerHeight() { return Math.min(height - 8, 310); }
-    private int cardW() { return (pickerWidth() - 26) / 4 - 2; }
-    private int cardH() { return (pickerHeight() - 70) / 2; }
-    private int pickX(int i) { return (width - pickerWidth()) / 2 + 14 + i % 4 * (cardW() + 2); }
-    private int pickY(int i) { return (height - pickerHeight()) / 2 + 38 + i / 4 * (cardH() + 6); }
-
-    private void drawPicker(GuiGraphicsExtractor g) {
-        g.fill(0, 0, width, height, 0x90000000);
-        int w = pickerWidth(), h = pickerHeight(), x = (width - w) / 2, y = (height - h) / 2;
-        Ui.round(g, x - 1, y - 1, x + w + 1, y + h + 1, ThemeArt.RIM[theme()]);
-        Art.panel(g, x, y, x + w, y + h, theme());
-        g.pose().pushMatrix();
-        g.pose().translate(x + 14, y + 12);
-        g.pose().scale(1.5f, 1.5f);
-        g.text(font, Lang.t("Выберите тему"), 0, 0, 0xFFFFFFFF, true);
-        g.pose().popMatrix();
-        g.text(font, "✕", x + w - 18, y + 12, 0xFFFFFFFF, false);
-        for (int i = 0; i < THEMES.length; i++) {
-            int cx = pickX(i), cy = pickY(i), cw = cardW(), ch = cardH();
-            boolean over = in(mouseX, mouseY, cx, cy, cx + cw, ch);
-            if (over) cy -= 3;
-            if (i == theme() || over) Ui.glow(g, cx, cy, cx + cw, cy + ch, i == theme() ? 0x3DD26A : 0xFFFFFF);
-            Ui.round(g, cx - 1, cy - 1, cx + cw + 1, cy + ch + 1,
-                    i == theme() ? 0xFF3DD26A : over ? 0xFFFFFFFF : 0x60FFFFFF);
-            // each card is a live preview of the theme itself
-            Art.panel(g, cx, cy, cx + cw, cy + ch, i);
-            if (Particles.handles(i)) Particles.draw(g, i, cx, cy, cx + cw, cy + ch);
-            else Ui.scenery(g, i, cx, cy, cx + cw, cy + ch);
-            String name = Lang.t(THEMES[i].name());
-            Ui.round(g, cx + 6, cy + ch - 22, cx + cw - 6, cy + ch - 6, 0xB0000000);
-            centered(g, name, cx + cw / 2, cy + ch - 18, cw - 14, 0xFFFFFFFF);
-        }
-        g.text(font, Lang.t("Активная: " + THEMES[theme()].name()), x + 14, y + h - 18, 0xFFFFFFFF, false);
-        g.text(font, Lang.t("Сбросить тему"), x + w - 14 - font.width(Lang.t("Сбросить тему")), y + h - 18,
-                0xFFB8C4D8, false);
-    }
-
-    private void clickPicker(double mx, double my) {
-        int w = pickerWidth(), h = pickerHeight(), x = (width - w) / 2, y = (height - h) / 2;
-        for (int i = 0; i < THEMES.length; i++) {
-            if (in(mx, my, pickX(i), pickY(i), pickX(i) + cardW(), cardH())) {
-                config.theme = i;
-                config.save();
-                return;
-            }
-        }
-        if (in(mx, my, x + w - 110, y + h - 22, x + w - 8, 16)) {
-            config.theme = 0;
-            config.save();
-        } else if (in(mx, my, x + w - 24, y + 6, x + w - 6, 20) || !in(mx, my, x, y, x + w, h)) {
+    @Override
+    protected void init() {
+        if (pane == null) {
+            pane = new CrosshairPane(this, config);
             picking = false;
         }
+        for (int i = config.packs.size() - 1; i >= 0; i--) {
+            if (config.packs.get(i).selected) exclusive(config.packs.get(i));
+        }
+        config.save();
     }
 
-    private int sideCount() { return CATEGORIES.length + config.categories.size() + 2; }
-    private int crosshairRow() { return sideCount() - 2; }
+    int themeIndex() { return Math.floorMod(config.theme, THEMES.length); }
+
+    private Theme look() { return THEMES[themeIndex()]; }
+
+    /* ---------- categories and lists ---------- */
+
+    private int crosshairRow() { return CATEGORIES.length + config.categories.size(); }
+    private int sideCount() { return crosshairRow() + 2; }
 
     private String categoryName(int i) {
         return i < CATEGORIES.length ? CATEGORIES[i] : config.categories.get(i - CATEGORIES.length);
     }
 
     private String sideLabel(int i) {
-        if (i == crosshairRow()) return "Прицелы";
-        return i == sideCount() - 1 ? "Категория" : categoryName(i);
+        if (i == crosshairRow()) return Lang.t("Прицелы");
+        if (i > crosshairRow()) return Lang.t("+ Категория");
+        return i < CATEGORIES.length ? Lang.t(CATEGORIES[i]) : categoryName(i);
     }
 
-    private ItemStack sideIcon(int i) {
-        if (i < CATEGORIES.length) return icons[i];
-        if (i == crosshairRow()) return icons[icons.length - 1];
-        return i == sideCount() - 1 ? null : customIcon;
+    private String[] tabs() {
+        if (page != CATALOG) return new String[0];
+        if (cross) return CrosshairPane.FILTERS;
+        return category == 4 ? ITEM_TABS : new String[0];
     }
 
-    private boolean isCustom(int i) {
-        return i >= CATEGORIES.length && i < crosshairRow();
+    private List<Config.Entry> shown() {
+        if (!cross && category == 4 && tab.isEmpty()) tab = ITEM_TABS[0];
+        if (page == FAVORITES) {
+            return config.packs.stream().filter(e -> config.favorites.contains(e.file)).toList();
+        }
+        return config.packs.stream()
+                .filter(e -> e.category == category && (category != 4 || tab.equals(e.sub)
+                        || tab.equals(ITEM_TABS[0]) && (e.sub == null || e.sub.isEmpty())))
+                .toList();
     }
 
     private void deleteCategory(int index) {
@@ -388,630 +158,695 @@ public class PackScreen extends Screen {
         category = 4;
         tab = "";
         scroll = 0;
-        status = "Категория удалена, паки в «Предметах»";
     }
 
-    private List<Config.Entry> shownCache = List.of();
-    private int shownSelected;
-    private int selectedTotal;
-    private int cacheVersion = -1;
-    private int cacheCategory;
-    private String cacheTab = "";
+    /* ---------- cards: three in a row, two rows ---------- */
 
-    private List<Config.Entry> shown() {
-        // "Items" has no "all" tab, so the first tab is open by default
-        if (!cross && category == 4 && tab.isEmpty()) tab = ITEM_TABS[0];
-        if (cacheVersion != config.version || cacheCategory != category || !cacheTab.equals(tab)) {
-            cacheVersion = config.version;
-            cacheCategory = category;
-            cacheTab = tab;
-            shownCache = config.packs.stream()
-                    .filter(e -> e.category == category && (tab.isEmpty() || tab.equals(e.sub)
-                            || tab.equals(ITEM_TABS[0]) && (e.sub == null || e.sub.isEmpty()))).toList();
-            shownSelected = (int) shownCache.stream().filter(e -> e.selected).count();
-            selectedTotal = (int) config.packs.stream().filter(e -> e.selected).count();
-        }
-        return shownCache;
+    private int cardTop() { return tabs().length == 0 ? 102 : 124; }
+    private int cardHeight() { return tabs().length == 0 ? 186 : 175; }
+    int[] card(int slot) {
+        return new int[] {236 + slot % 3 * 143, cardTop() + slot / 3 * (cardHeight() + 10), 132, cardHeight()};
     }
 
-    /** Trimmed text is measured once per width, not every frame. */
-    private final Map<Integer, Map<String, String>> trimmed = new HashMap<>();
-
-    private String fit(String text, int max) {
-        Map<String, String> byText = trimmed.computeIfAbsent(max, k -> new HashMap<>());
-        String result = byText.get(text);
-        if (result == null) {
-            result = font.plainSubstrByWidth(text, max);
-            byText.put(text, result);
-        }
-        return result;
+    private int cardCount() {
+        if (cross) return pane.count();
+        return shown().size() + (page == CATALOG ? 2 : 0);
     }
 
-    int theme() {
-        return Math.floorMod(config.theme, THEMES.length);
+    /** Card 0 is the vanilla look, the last one adds packs; favourites have neither. */
+    private Config.Entry entryAt(List<Config.Entry> list, int index) {
+        int i = page == CATALOG ? index - 1 : index;
+        return i >= 0 && i < list.size() ? list.get(i) : null;
     }
 
-    static boolean in(double x, double y, int x1, int y1, int x2, int h) {
-        return x >= x1 && x < x2 && y >= y1 && y < y1 + h;
+    /* ---------- drawing ---------- */
+
+    static boolean in(double x, double y, int x1, int y1, int w, int h) {
+        return x >= x1 && x < x1 + w && y >= y1 && y < y1 + h;
     }
 
-    void centered(GuiGraphicsExtractor g, String text, int cx, int y, int max, int color) {
-        String cut = fit(text, max);
-        g.text(font, cut, cx - font.width(cut) / 2, y, color, false);
+    private boolean over(int x, int y, int w, int h) {
+        return in(mx, my, x, y, w, h);
     }
 
-    void button(GuiGraphicsExtractor g, int x1, int y1, int x2, int h, int color, String label) {
-        boolean over = in(mouseX, mouseY, x1, y1, x2, h);
-        boolean down = Util.getMillis() - pressedAt < 140 && in(pressX, pressY, x1, y1, x2, h);
-        int sink = down ? 1 : 0;
-        if (over && !down) Ui.glow(g, x1, y1, x2, y1 + h, color & 0xFFFFFF);
-        Ui.round(g, x1 - 1, y1 - 1 + sink, x2 + 1, y1 + h + 1 - sink, ThemeArt.RIM[theme()]);
-        Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, 0xF0222838);
-        Ui.round(g, x1, y1 + sink, x2, y1 + h - sink, color);
-        Ui.round(g, x1 + 2, y1 + 1 + sink, x2 - 2, y1 + h / 2, 0x20FFFFFF);
-        if (over) ThemeArt.sheen(g, x1, y1 + sink, x2, y1 + h - sink);
-        centered(g, Lang.t(label), (x1 + x2) / 2, y1 + (h - 8) / 2 + sink, x2 - x1 - 4, 0xFFFFFFFF);
+    void text(GuiGraphicsExtractor g, String value, float x, float y, float size, int color) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(size, size);
+        g.text(font, value, 0, 0, color, false);
+        g.pose().popMatrix();
     }
 
-    private void window(GuiGraphicsExtractor g, int x1, int x2) {
-        Theme t = THEMES[theme()];
-        for (int i = 6; i >= 2; i -= 2) {
-            Ui.round(g, x1 - i + 2, top() - i + 5, x2 + i + 2, bottom() + i + 3, 0x18000000);
-        }
-        Ui.glow(g, x1, top(), x2, bottom(), ThemeArt.RIM[theme()] & 0xFFFFFF);
-        Ui.round(g, x1 - 1, top() - 1, x2 + 1, bottom() + 1, ThemeArt.RIM[theme()]);
-        Art.panel(g, x1, top(), x2, bottom(), theme());
-        ThemeArt.dress(g, theme(), x1, top(), x2, bottom());
-        Ui.scenery(g, theme(), x1, top(), x2, bottom());
-        Ui.round(g, x1 + 4, top() + 1, x2 - 4, top() + 14, 0x0CFFFFFF);
-        Ui.decor(g, theme(), x1, top(), x2, bottom());
+    void centered(GuiGraphicsExtractor g, String value, float cx, float y, int max, float size, int color) {
+        String cut = font.plainSubstrByWidth(value, (int) (max / size));
+        text(g, cut, cx - font.width(cut) * size / 2, y, size, color);
+    }
+
+    /** A thin rounded border with a glass fill. */
+    void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
+        Ui.corner = new int[] {7, 5, 3, 2, 1, 1, 1};
+        Ui.round(g, x, y, x + w, y + h, border);
+        Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0C0C11 & 0x00FFFFFF | 0xB0000000);
+        Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, fill);
+    }
+
+    private static int ink(int fill) {
+        int light = ((fill >> 16 & 0xFF) * 3 + (fill >> 8 & 0xFF) * 6 + (fill & 0xFF)) / 10;
+        return light > 140 ? 0xFF101014 : 0xFFFFFFFF;
+    }
+
+    /** White pill with dark text when chosen, the look of the reference. */
+    void pill(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean chosen) {
+        boolean hover = over(x, y, w, h);
+        if (chosen) Ui.glow(g, x, y, x + w, y + h, look().accent() & 0xFFFFFF);
+        Ui.corner = new int[] {7, 5, 3, 2, 1, 1, 1};
+        Ui.round(g, x, y, x + w, y + h, chosen ? look().accent() : hover ? 0x50FFFFFF : 0x22FFFFFF);
+        centered(g, label, x + w / 2f, y + (h - 8) / 2f + 0.5f, w - 6, 1, chosen ? ink(look().accent()) : 0xFFFFFFFF);
+    }
+
+    void icon(GuiGraphicsExtractor g, Previews.Preview p, int x, int y, int size) {
+        int sheet = Math.max(size, size * p.height() / Math.max(1, p.width()));
+        g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x, y, 0, 0, size, size, size, sheet);
+    }
+
+    private void item(GuiGraphicsExtractor g, ItemStack stack, float x, float y, float size) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(size / 16f, size / 16f);
+        g.item(stack, 0, 0);
+        g.pose().popMatrix();
+    }
+
+    private static Identifier picture(String folder, int theme) {
+        return Identifier.fromNamespaceAndPath("rpm", "textures/" + folder + "/" + theme + ".png");
+    }
+
+    /** The theme picture over the whole window, and its blurred copy behind the glass panel. */
+    private void background(GuiGraphicsExtractor g) {
+        float vx = -originX / scale, vy = -originY / scale;
+        float vw = width / scale, vh = height / scale;
+        float cover = Math.max(vw / 16f, vh / 9f);
+        int w = (int) Math.ceil(cover * 16), h = (int) Math.ceil(cover * 9);
+        int x = Math.round(vx + (vw - w) / 2), y = Math.round(vy + (vh - h) / 2);
+        g.blit(RenderPipelines.GUI_TEXTURED, picture("full", themeIndex()), x, y, 0, 0, w, h, w, h);
+        g.blit(RenderPipelines.GUI_TEXTURED, picture("blur", themeIndex()), 56, 41, 56 - x, 41 - y, 848, 458, w, h);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        shown();
-        animate();
         super.extractRenderState(g, mouseX, mouseY, delta);
-        this.mouseX = mouseX;
-        this.mouseY = mouseY;
-        if (closing != 0 && Ui.ease(closing, 160) >= 1) {
+        if (closing != 0 && Ui.ease(closing, 140) >= 1) {
             minecraft.gui.setScreen(null);
             return;
         }
-        ThemeArt.use(theme());
-        Theme t = THEMES[theme()];
-        Backdrop.draw(g, width, height, closing == 0 ? Ui.ease(opened, 300) : 1 - Ui.ease(closing, 160));
-        window(g, left(), right());
-        g.fill(mainRight() + 10, top() + 8, mainRight() + 11, bottom() - 8, 0x80FFFFFF);
+        scale = Math.min(width / 960f, height / 540f);
+        originX = (width - 960 * scale) / 2;
+        originY = (height - 540 * scale) / 2;
+        mx = (mouseX - originX) / scale;
+        my = (mouseY - originY) / scale;
+        Lang.english = config.language == 1;
+
+        g.pose().pushMatrix();
+        g.pose().translate(originX, originY);
+        g.pose().scale(scale, scale);
+        background(g);
+        Ui.corner = new int[] {14, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1};
+        Ui.round(g, 53, 38, 907, 502, 0x50FFFFFF);
+        Ui.round(g, 54, 39, 906, 501, 0xC8090A0E);
+        if (Particles.handles(themeIndex())) Particles.draw(g, themeIndex(), 56, 41, 904, 499);
+        header(g);
         if (picking) {
-            drawPicker(g);
-            return;
-        }
-        for (int i = 0; i < tabs().length; i++) {
-            int[] r = tabBox(i);
-            int bx = gridLeft() + r[0], by = top() + r[1], bw = r[2];
-            boolean active = tab.equals(tabs()[i]) || i == 0 && tab.isEmpty();
-            if (active) Ui.glow(g, bx, by, bx + bw, by + 13, ThemeArt.RIM[theme()] & 0xFFFFFF);
-            Ui.round(g, bx - 1, by - 1, bx + bw + 1, by + 14, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
-            Ui.round(g, bx, by, bx + bw, by + 13, active ? t.accent() : t.panel());
-            if (in(mouseX, mouseY, bx, by, bx + bw, 13)) Ui.round(g, bx, by, bx + bw, by + 13, 0x30FFFFFF);
-            g.text(font, Lang.t(tabs()[i]), bx + 5, by + 3, t.text(), false);
-        }
-
-        // title pill: hold it to move everything
-        Ui.round(g, left() + 5, top() + 4, left() + 75, top() + 22, 0x60FFFFFF);
-        Ui.round(g, left() + 6, top() + 5, left() + 74, top() + 21, 0xF0222838);
-        g.text(font, Lang.t("Мои паки"), left() + 16, top() + 9, 0xFFFFFFFF, false);
-        button(g, left() + 79, top() + 5, left() + 95, 16, t.item(), "◐");
-        button(g, left() + 99, top() + 5, left() + 115, 16, t.item(), "⚙");
-
-        search.visible = cross;
-        if (cross) {
-            search.setX(left() + 119);
-            search.setY(top() + 5);
-            search.setWidth(Math.max(60, Math.min(150, mainRight() - left() - 118)));
-            search.extractRenderState(g, mouseX, mouseY, delta);
-            pane.draw(g, t, mouseX, mouseY);
+            picker(g);
+        } else if (page == CONFIGS) {
+            configs(g);
         } else {
-        List<Config.Entry> list = shown();
-        int page = columns() * gridRows();
-        Config.Entry flying = null;
-        // tile 0 is the vanilla look, then the packs, then the "add" tile
-        for (int i = 0; i < page && scroll * columns() + i <= list.size() + 1; i++) {
-            int index = scroll * columns() + i;
-            int rise = Math.round((1 - Ui.ease(switched + i * 20L, 220)) * 10);
-            int x = tileX(i), y = tileY(i) + rise;
-            boolean over = dragEntry == null && in(mouseX, mouseY, x, tileY(i), x + 52, 56);
-            if (index == list.size() + 1) {
-                for (int d = 4; d < 48; d += 8) {
-                    g.fill(x + d, y, x + d + 4, y + 1, t.text());
-                    g.fill(x + d, y + 55, x + d + 4, y + 56, t.text());
-                    g.fill(x, y + d, x + 1, y + d + 4, t.text());
-                    g.fill(x + 51, y + d, x + 52, y + d + 4, t.text());
-                }
-                if (over) Ui.round(g, x, y, x + 52, y + 56, t.item());
-                centered(g, Lang.t("+ Свой"), x + 26, y + 24, 48, t.text());
-                continue;
-            }
-            if (index == 0) {
-                tile(g, t, null, x, y, over);
-                continue;
-            }
-            Config.Entry e = list.get(index - 1);
-            // every pack glides from where it was to its new cell
-            float[] at = places.computeIfAbsent(e, k -> new float[] {x - gridLeft(), y - top()});
-            at[0] += (x - gridLeft() - at[0]) * 0.3f;
-            at[1] += (y - top() - at[1]) * 0.3f;
-            if (dragging && e == dragEntry) {
-                flying = e;
-                Ui.round(g, x, tileY(i), x + 52, tileY(i) + 56, 0x30FFFFFF);
-                continue;
-            }
-            tile(g, t, e, gridLeft() + Math.round(at[0]), top() + Math.round(at[1]), over);
+            if (page == CATALOG) sidebar(g);
+            tabRow(g);
+            if (cross) pane.draw(g);
+            else cards(g);
+            right(g);
         }
-        if (flying != null) {
-            int x = mouseX - 26, y = mouseY - 28;
-            Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
-            tile(g, t, flying, x, y, false);
-            places.put(flying, new float[] {x - gridLeft(), y - top()});
-        }
-        int rows = (list.size() + 2 + columns() - 1) / columns();
-        if (rows > gridRows()) {
-            int y1 = tileY(0), track = gridRows() * 60 - 4;
-            int thumb = Math.max(12, track * gridRows() / rows);
-            int y = y1 + (track - thumb) * Math.min(scroll, rows - gridRows()) / (rows - gridRows());
-            g.fill(mainRight() - 4, y1, mainRight() - 2, y1 + track, 0x30FFFFFF);
-            g.fill(mainRight() - 4, y, mainRight() - 2, y + thumb, 0xD0FFFFFF);
-        }
-        }
-        g.text(font, font.plainSubstrByWidth(Lang.t(status), mainRight() - gridLeft() - 4), gridLeft(), bottom() - 19, t.text(), false);
-
-        if (!cross) preview(g, t);
-        headerButtons(g, t);
-        drawSide(g, t);
-        logo(g);
-        ThemeArt.transition(g, left(), top(), right(), bottom());
-        button(g, left() + 4, bottom() + 5, left() + 64, 16, t.item(), "‹ Назад");
-        button(g, right() - 172, bottom() + 5, right() - 108, 16, t.item(), "Сбросить");
-        button(g, right() - 102, bottom() + 5, right() - 4, 16, t.accent(), "Применить");
-        button(g, left() + 70, bottom() + 5, left() + 170, 16, t.item(), "Мод для друга");
-
-        if (notifiedAt != 0 && Util.getMillis() - notifiedAt < 8000) {
+        footer(g);
+        if (notifiedAt != 0 && Util.getMillis() - notifiedAt < 6000) {
             String note = Lang.t(notice);
-            int w = font.width(note) + 20;
-            int x = mainRight() - 4 - w;
-            int drop = Math.round((1 - Ui.ease(notifiedAt, 250)) * -20);
-            Ui.round(g, x, top() + 6 + drop, x + w, top() + 24 + drop, 0xF02E9E4F);
-            g.text(font, note, x + 10, top() + 11 + drop, 0xFFFFFFFF, false);
+            int w = font.width(note) + 24;
+            box(g, 480 - w / 2, 8, w, 22, 0xC02E9E4F, 0x80FFFFFF);
+            centered(g, note, 480, 15, w, 1, 0xFFFFFFFF);
+        }
+        g.pose().popMatrix();
+        model(g, mouseX, mouseY);
+    }
+
+    private void header(GuiGraphicsExtractor g) {
+        text(g, Lang.t(look().name()), 76, 57, 2.2f, 0xFFFFFFFF);
+        String[] nav = {"Избранные", "Студия", "Каталог", "Конфиги"};
+        int[] x = {375, 496, 608, 725};
+        for (int i = 0; i < 4; i++) {
+            boolean chosen = i == 0 && page == FAVORITES || i == 2 && page == CATALOG || i == 3 && page == CONFIGS;
+            pill(g, x[i], 56, 100, 29, Lang.t(nav[i]), chosen);
+        }
+        pill(g, 847, 56, 36, 29, "⚙", false);
+    }
+
+    private void sidebar(GuiGraphicsExtractor g) {
+        box(g, 71, 102, 151, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - ROWS));
+        for (int row = 0; row < ROWS && sideScroll + row < sideCount(); row++) {
+            int i = sideScroll + row, y = 107 + row * 19;
+            boolean chosen = i == (cross ? crosshairRow() : category);
+            if (chosen) {
+                Ui.glow(g, 79, y, 214, y + 18, look().accent() & 0xFFFFFF);
+                Ui.round(g, 79, y, 214, y + 18, look().accent());
+            } else if (over(79, y, 135, 18)) {
+                Ui.round(g, 79, y, 214, y + 18, 0x20FFFFFF);
+            }
+            int color = chosen ? ink(look().accent()) : 0xFFFFFFFF;
+            text(g, font.plainSubstrByWidth(sideLabel(i), 100), 87, y + 5, 1, color);
+            if (i < crosshairRow()) {
+                boolean custom = i >= CATEGORIES.length;
+                String right = custom && over(79, y, 135, 18) ? "✕"
+                        : Long.toString(config.packs.stream().filter(e -> e.category == i).count());
+                text(g, right, 208 - font.width(right), y + 5, 1, chosen ? color : 0x99FFFFFF);
+            }
         }
     }
 
-    private void tile(GuiGraphicsExtractor g, Theme t, Config.Entry e, int x, int y, boolean over) {
-        boolean active = e == null ? shownSelected == 0 : e.selected;
-        if (over) y -= 1;
-        if (active) Ui.glow(g, x, y, x + 52, y + 56, t.accent() & 0xFFFFFF);
-        else if (over) Ui.glow(g, x, y, x + 52, y + 56, 0xFFFFFF);
-        Ui.round(g, x - 1, y - 1, x + 53, y + 57, active ? 0xFFFFFFFF : ThemeArt.RIM[theme()]);
-        Ui.round(g, x, y, x + 52, y + 56, active ? t.panel() : t.item());
-        if (active) Ui.round(g, x, y, x + 52, y + 56, t.accent() & 0x90FFFFFF);
-        if (over) ThemeArt.sheen(g, x, y, x + 52, y + 56);
-        if (e == null) {
-            ItemStack icon = category < CATEGORIES.length ? icons[category] : customIcon;
-            g.pose().pushMatrix();
-            g.pose().translate(x + 10, y + 8);
-            g.pose().scale(2f, 2f);
-            g.item(icon, 0, 0);
-            g.pose().popMatrix();
-            centered(g, Lang.t("Стандарт"), x + 26, y + 45, 50, t.text());
-        } else {
-            Previews.Preview p = Previews.get(e.file, e.category);
-            if (p.icon() != null) {
-                icon(g, p, x + 10, y + 12);
-            } else {
-                centered(g, "?", x + 26, y + 20, 48, t.text());
+    private void tabRow(GuiGraphicsExtractor g) {
+        String[] tabs = tabs();
+        int x = 236;
+        for (int i = 0; i < tabs.length; i++) {
+            int w = font.width(Lang.t(tabs[i])) + 14;
+            boolean chosen = tabs[i].equals(tab) || i == 0 && tab.isEmpty();
+            pill(g, x, 102, w, 17, Lang.t(tabs[i]), chosen);
+            x += w + 4;
+        }
+    }
+
+    private void cards(GuiGraphicsExtractor g) {
+        List<Config.Entry> list = shown();
+        int total = cardCount();
+        scroll = Math.clamp(scroll, 0, Math.max(0, (total + 2) / 3 - 2));
+        for (int slot = 0; slot < 6 && scroll * 3 + slot < total; slot++) {
+            int index = scroll * 3 + slot;
+            int[] c = card(slot);
+            int x = c[0], y = c[1], w = c[2], h = c[3];
+            boolean hover = over(x, y, w, h) && dragEntry == null;
+            Config.Entry e = entryAt(list, index);
+            boolean add = page == CATALOG && index == total - 1;
+            boolean vanilla = page == CATALOG && index == 0;
+            boolean on = e != null && e.selected;
+            if (hover) y -= 2;
+            if (on) Ui.glow(g, x, y, x + w, y + h, look().accent() & 0xFFFFFF);
+            box(g, x, y, w, h, hover ? 0x1CFFFFFF : 0x0AFFFFFF, on ? look().accent() : hover ? 0x80FFFFFF : 0x30FFFFFF);
+            if (add) {
+                centered(g, "+", x + w / 2f, y + h / 2f - 26, w, 4, 0xFFFFFFFF);
+                centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 20, w, 1, 0xFFFFFFFF);
+            } else if (vanilla) {
+                if (category < icons.length) item(g, icons[category], x + w / 2f - 36, y + h / 2f - 44, 72);
+                text(g, Lang.t("Стандарт"), x + 11, y + h - 20, 1.2f, 0xFFFFFFFF);
+            } else if (e != null) {
+                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 40, y + h / 2 - 48, 80);
+                text(g, "#" + (list.indexOf(e) + 1), x + 11, y + h - 20, 1.2f, 0xFFFFFFFF);
+                text(g, config.favorites.contains(e.file) ? "★" : "☆", x + w - 18, y + 8, 1.4f, 0xFFFFFFFF);
+                if (hover) {
+                    text(g, "✕", x + 9, y + 9, 1.2f, 0xFFFF8080);
+                    text(g, "⇄", x + 27, y + 9, 1.2f, 0xFFFFFFFF);
+                }
             }
         }
-        if (active) g.text(font, "✔", x + 43, y + 2, 0xFFFFFFFF, false);
-        if (over && e != null) {
-            Ui.round(g, x, y, x + 52, y + 12, 0xC0000000);
-            g.text(font, "⇄", x + 3, y + 2, 0xFFFFFFFF, false);
-            g.text(font, "◀", x + 23, y + 2, 0xFFFFFFFF, false);
-            g.text(font, "✕", x + 43, y + 2, 0xFFFFFFFF, false);
+        if (dragging && dragEntry != null) picture(g, dragEntry, (int) mx - 32, (int) my - 32, 64);
+        if (total == 0) text(g, Lang.t("Здесь пока пусто"), 242, cardTop() + 20, 1.2f, 0xFFFFFFFF);
+    }
+
+    private void picture(GuiGraphicsExtractor g, Config.Entry e, int x, int y, int size) {
+        Previews.Preview p = Previews.get(e.file, e.category);
+        if (p.icon() != null) icon(g, p, x, y, size);
+        else centered(g, "?", x + size / 2f, y + size / 3f, size, 3, 0xFFFFFFFF);
+    }
+
+    private void right(GuiGraphicsExtractor g) {
+        box(g, 668, 102, 221, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        if (cross) {
+            pane.drawPreview(g);
+        } else if (focus != null && config.packs.contains(focus)) {
+            picture(g, focus, 718, 116, 120);
+            Ui.round(g, 716, 240, 840, 250, 0x30FFFFFF);
+            text(g, "#" + (config.packs.stream().filter(e -> e.category == focus.category).toList().indexOf(focus) + 1),
+                    685, 402, 2.2f, 0xFFFFFFFF);
+            text(g, Lang.t(categoryName(focus.category)), 685, 427, 1, 0x99FFFFFF);
+        } else {
+            centered(g, Lang.t("Выбери карточку"), 778, 180, 200, 1.2f, 0x99FFFFFF);
+        }
+        pill(g, 685, 447, 86, 27, Lang.t("Цвет"), false);
+        pill(g, 782, 447, 90, 27, Lang.t("Готово"), true);
+    }
+
+    /** The player looks at the cursor; drawn in screen pixels, outside the scaled canvas. */
+    private void model(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (picking || cross || page == CONFIGS || minecraft.player == null) return;
+        int x1 = Math.round(originX + 728 * scale), y1 = Math.round(originY + 252 * scale);
+        int x2 = Math.round(originX + 828 * scale), y2 = Math.round(originY + 398 * scale);
+        InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.round(58 * scale), 0.0625F,
+                mouseX, mouseY, minecraft.player);
+    }
+
+    private void footer(GuiGraphicsExtractor g) {
+        String[] labels = {"‹ Назад", "Сбросить", "⌨ Клавиша", "Мод для друга"};
+        for (int i = 0; i < 4; i++) pill(g, 71 + i * 108, 509, 102, 22, Lang.t(labels[i]), false);
+        text(g, font.plainSubstrByWidth(Lang.t(status), 380), 512, 516, 1, 0xFFFFFFFF);
+    }
+
+    /* ---------- theme picker ---------- */
+
+    private int[] themeCard(int i) {
+        return new int[] {80 + i % 4 * 202, 148 + i / 4 * 160, 196, 150};
+    }
+
+    private void picker(GuiGraphicsExtractor g) {
+        pill(g, 80, 104, 180, 30, Lang.t("Времена года"), pickTab == 0);
+        pill(g, 268, 104, 180, 30, Lang.t("Кастомные"), pickTab == 1);
+        pill(g, 844, 104, 38, 30, "✕", false);
+        for (int i = 0; i < 8; i++) {
+            int theme = pickTab * 8 + i;
+            int[] c = themeCard(i);
+            int y = over(c[0], c[1], c[2], c[3]) ? c[1] - 3 : c[1];
+            boolean chosen = theme == themeIndex();
+            if (chosen) Ui.glow(g, c[0], y, c[0] + c[2], y + c[3], 0xFFFFFF);
+            box(g, c[0], y, c[2], c[3], 0, chosen ? 0xFFFFFFFF : 0x40FFFFFF);
+            g.blit(RenderPipelines.GUI_TEXTURED, picture("full", theme), c[0] + 4, y + 4, 0, 0, c[2] - 8, c[3] - 36,
+                    c[2] - 8, c[3] - 36);
+            centered(g, Lang.t(THEMES[theme].name()), c[0] + c[2] / 2f, y + c[3] - 22, c[2], 1.3f, 0xFFFFFFFF);
+        }
+    }
+
+    /* ---------- configs ---------- */
+
+    private static final String[] ACTIONS = {"Применить", "Переделать (взять выбранное)", "Переименовать",
+            "Скинуть другу", "Открыть папку", "Удалить"};
+
+    private void configs(GuiGraphicsExtractor g) {
+        box(g, 71, 102, 420, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        pill(g, 83, 112, 396, 26, Lang.t("+ Создать конфиг из выбранных паков"), true);
+        scroll = Math.clamp(scroll, 0, Math.max(0, presets.size() - 10));
+        for (int row = 0; row < 10 && scroll + row < presets.size(); row++) {
+            Presets.Preset p = presets.get(scroll + row);
+            String label = p.name + "  ·  " + Lang.t("паков: ") + p.packs.size();
+            pill(g, 83, 146 + row * 30, 396, 26, label, scroll + row == preset);
+        }
+        if (presets.isEmpty()) text(g, Lang.t("Конфигов пока нет"), 92, 160, 1.2f, 0x99FFFFFF);
+        text(g, Lang.t("Перетащи сюда ZIP от друга, чтобы добавить"), 83, 464, 1, 0x99FFFFFF);
+        box(g, 505, 102, 384, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        if (preset < 0 || preset >= presets.size()) {
+            centered(g, Lang.t("Выбери конфиг слева"), 697, 160, 360, 1.3f, 0x99FFFFFF);
+            return;
+        }
+        Presets.Preset p = presets.get(preset);
+        text(g, p.name, 520, 116, 2, 0xFFFFFFFF);
+        for (int i = 0; i < Math.min(8, p.packs.size()); i++) {
+            text(g, font.plainSubstrByWidth("• " + p.packs.get(i).file, 350), 522, 146 + i * 13, 1, 0xCCFFFFFF);
+        }
+        if (p.packs.size() > 8) text(g, "…", 522, 250, 1, 0xCCFFFFFF);
+        for (int i = 0; i < ACTIONS.length; i++) {
+            String label = i == 5 && confirmDelete ? "Точно удалить?" : ACTIONS[i];
+            pill(g, 520, 268 + i * 35, 354, 29, Lang.t(label), i == 0);
+        }
+    }
+
+    private void reloadPresets(String select) {
+        presets = Presets.list();
+        preset = -1;
+        for (int i = 0; i < presets.size(); i++) {
+            if (presets.get(i).name.equals(select)) preset = i;
+        }
+    }
+
+    private void say(String message) {
+        status = message;
+        notice = message;
+        notifiedAt = Util.getMillis();
+    }
+
+    private void applySelected() {
+        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+    }
+
+    private void saveAs(String name, String previous) {
+        try {
+            Presets.Preset p = previous == null ? Presets.capture(name, config) : presets.get(preset);
+            if (previous != null) {
+                if (Presets.exists(name)) {
+                    say("Такое имя уже есть");
+                    return;
+                }
+                Presets.delete(p);
+                p.name = Presets.clean(name);
+            } else if (Presets.exists(name)) {
+                say("Такое имя уже есть");
+                return;
+            }
+            Presets.save(p);
+            reloadPresets(p.name);
+            say("Конфиг сохранён");
+        } catch (IOException | IndexOutOfBoundsException e) {
+            LoggerFactory.getLogger("rpm").error("Cannot save config", e);
+            say("Не удалось сохранить конфиг");
+        }
+    }
+
+    private void action(int i) {
+        Presets.Preset p = presets.get(preset);
+        boolean confirmed = confirmDelete;
+        confirmDelete = false;
+        try {
+            switch (i) {
+                case 0 -> {
+                    Presets.select(p, config);
+                    applySelected();
+                    say("Конфиг применён: " + p.name);
+                }
+                case 1 -> {
+                    Presets.save(Presets.capture(p.name, config));
+                    reloadPresets(p.name);
+                    say("Конфиг обновлён");
+                }
+                case 2 -> minecraft.gui.setScreen(new NameScreen(this, "Новое имя", p.name, n -> saveAs(n, p.name)));
+                case 3 -> {
+                    FriendScreen.open(Presets.export(p, minecraft.getResourcePackDirectory()), true);
+                    say("Файл в папке aurora-configs");
+                }
+                case 4 -> FriendScreen.open(Presets.dir(), false);
+                default -> {
+                    if (!confirmed) {
+                        confirmDelete = true;
+                        return;
+                    }
+                    Presets.delete(p);
+                    reloadPresets("");
+                    say("Конфиг удалён");
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            LoggerFactory.getLogger("rpm").error("Config action failed", e);
+            say("Не получилось");
+        }
+    }
+
+    /* ---------- input ---------- */
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
+        pressX = x;
+        pressY = y;
+        int[] navX = {375, 496, 608, 725};
+        for (int i = 0; i < 4; i++) {
+            if (!in(x, y, navX[i], 56, 100, 29)) continue;
+            if (i == 1) {
+                minecraft.gui.setScreen(new StudioScreen(this, category));
+                return true;
+            }
+            page = i == 0 ? FAVORITES : i == 2 ? CATALOG : CONFIGS;
+            picking = false;
+            cross = false;
+            moving = null;
+            scroll = 0;
+            if (page == CONFIGS) reloadPresets("");
+            return true;
+        }
+        if (in(x, y, 847, 56, 36, 29)) {
+            minecraft.gui.setScreen(new SettingsScreen(config, this));
+            return true;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!in(x, y, 71 + i * 108, 509, 102, 22)) continue;
+            if (i == 0) onClose();
+            else if (i == 1) reset();
+            else if (i == 2) minecraft.gui.setScreen(new KeyBindsScreen(this, minecraft.options));
+            else share();
+            return true;
+        }
+        if (picking) {
+            if (in(x, y, 80, 104, 180, 30)) pickTab = 0;
+            else if (in(x, y, 268, 104, 180, 30)) pickTab = 1;
+            else if (in(x, y, 844, 104, 38, 30)) picking = false;
+            for (int i = 0; i < 8; i++) {
+                int[] c = themeCard(i);
+                if (in(x, y, c[0], c[1], c[2], c[3])) {
+                    config.theme = pickTab * 8 + i;
+                    config.save();
+                }
+            }
+            return true;
+        }
+        if (page == CONFIGS) {
+            clickConfigs(x, y);
+            return true;
+        }
+        if (in(x, y, 685, 447, 86, 27)) {
+            picking = true;
+            pickTab = themeIndex() / 8;
+        } else if (in(x, y, 782, 447, 90, 27)) {
+            if (cross) pane.apply();
+            else applySelected();
+        } else if (page == CATALOG && clickSide(x, y) || clickTabs(x, y)) {
+            return true;
+        } else if (cross) {
+            pane.click(x, y, doubleClick);
+        } else {
+            clickCards(x, y);
+        }
+        return true;
+    }
+
+    private void reset() {
+        if (cross) {
+            pane.reset();
+            return;
+        }
+        config.packs.forEach(e -> e.selected = false);
+        apply(List.of());
+    }
+
+    private void clickConfigs(double x, double y) {
+        if (in(x, y, 83, 112, 396, 26)) {
+            minecraft.gui.setScreen(new NameScreen(this, "Имя конфига", "", n -> saveAs(n, null)));
+            return;
+        }
+        for (int row = 0; row < 10 && scroll + row < presets.size(); row++) {
+            if (in(x, y, 83, 146 + row * 30, 396, 26)) {
+                preset = scroll + row;
+                confirmDelete = false;
+                return;
+            }
+        }
+        if (preset < 0 || preset >= presets.size()) return;
+        for (int i = 0; i < ACTIONS.length; i++) {
+            if (in(x, y, 520, 268 + i * 35, 354, 29)) {
+                action(i);
+                return;
+            }
+        }
+    }
+
+    private int sideAt(double x, double y) {
+        for (int row = 0; row < ROWS && sideScroll + row < sideCount(); row++) {
+            if (in(x, y, 79, 107 + row * 19, 135, 18)) return sideScroll + row;
+        }
+        return -1;
+    }
+
+    private boolean clickSide(double x, double y) {
+        int i = sideAt(x, y);
+        if (i < 0) return false;
+        if (i > crosshairRow()) {
+            minecraft.gui.setScreen(new NameScreen(this, "Новая категория", "", name -> {
+                config.categories.add(name);
+                config.save();
+            }));
+        } else if (i == crosshairRow()) {
+            cross = true;
+            moving = null;
+            tab = "";
+            scroll = 0;
+            pane.open();
+        } else if (i >= CATEGORIES.length && x >= 190) {
+            moving = null;
+            deleteCategory(i);
+        } else {
+            if (moving != null) {
+                moving.category = i;
+                moving.sub = "";
+                moving = null;
+                config.save();
+                say("Перенесён: " + categoryName(i));
+            }
+            cross = false;
+            category = i;
+            tab = "";
+            scroll = 0;
+        }
+        return true;
+    }
+
+    private boolean clickTabs(double x, double y) {
+        String[] tabs = tabs();
+        int tx = 236;
+        for (int i = 0; i < tabs.length; i++) {
+            int w = font.width(Lang.t(tabs[i])) + 14;
+            if (in(x, y, tx, 102, w, 17)) {
+                String name = i == 0 && cross ? "" : tabs[i];
+                if (moving != null) {
+                    moving.category = category;
+                    moving.sub = name;
+                    moving = null;
+                    config.save();
+                }
+                tab = name;
+                scroll = 0;
+                return true;
+            }
+            tx += w + 4;
+        }
+        return false;
+    }
+
+    private void clickCards(double x, double y) {
+        List<Config.Entry> list = shown();
+        int total = cardCount();
+        for (int slot = 0; slot < 6 && scroll * 3 + slot < total; slot++) {
+            int[] c = card(slot);
+            if (!in(x, y, c[0], c[1], c[2], c[3])) continue;
+            int index = scroll * 3 + slot;
+            Config.Entry e = entryAt(list, index);
+            if (page == CATALOG && index == total - 1) {
+                scan();
+            } else if (page == CATALOG && index == 0) {
+                list.forEach(p -> p.selected = false);
+                focus = null;
+                config.save();
+                status = "Стандартный вид: нажмите «Готово»";
+            } else if (e != null && in(x, y, c[0] + c[2] - 24, c[1], 24, 26)) {
+                if (!config.favorites.remove(e.file)) config.favorites.add(e.file);
+                config.save();
+            } else if (e != null && in(x, y, c[0], c[1], 22, 26)) {
+                config.packs.remove(e);
+                focus = null;
+                config.save();
+                status = "Убран из библиотеки. Файл сохранён";
+            } else if (e != null && page == CATALOG && in(x, y, c[0] + 22, c[1], 22, 26)) {
+                moving = e;
+                status = "Выберите категорию слева";
+            } else if (e != null) {
+                // selected on release, unless the card gets dragged
+                dragEntry = e;
+            }
+            return;
         }
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        double x = event.x(), y = event.y();
-        if (movingSide) return true;
-        if (movingWindow) {
-            int roomX = Math.max(0, (width - blockWidth()) / 2);
-            int roomY = Math.max(0, (height - blockHeight()) / 2);
-            config.offsetX = Math.clamp((int) (x - grabX), -roomX, roomX);
-            config.offsetY = Math.clamp((int) (y - grabY), -roomY, roomY);
-            return true;
-        }
-        if (dragEntry != null) {
-            if (Math.abs(x - pressX) + Math.abs(y - pressY) > 4) dragging = true;
-            return true;
-        }
-        return super.mouseDragged(event, dragX, dragY);
+        if (dragEntry == null) return super.mouseDragged(event, dragX, dragY);
+        double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
+        if (page == CATALOG && Math.abs(x - pressX) + Math.abs(y - pressY) > 8) dragging = true;
+        return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (movingSide) {
-            movingSide = false;
-            config.dock = dockAt(event.x(), event.y());
-            status = "Категории " + DOCKS[dock()];
-            config.save();
-            return true;
-        }
-        if (movingWindow) {
-            movingWindow = false;
-            config.save();
-            return true;
-        }
         if (dragEntry == null) return super.mouseReleased(event);
         Config.Entry e = dragEntry;
         dragEntry = null;
-        if (dragging) {
-            dragging = false;
-            drop(e, event.x(), event.y());
-        } else {
+        if (!dragging) {
             e.selected = !e.selected;
             if (e.selected) exclusive(e);
             focus = e;
-        }
-        config.save();
-        return true;
-    }
-
-    /** Onto a category or tab moves the pack there, onto another tile reorders. */
-    private void drop(Config.Entry e, double x, double y) {
-        int to0 = categoryAt(x, y);
-        if (to0 >= 0 && to0 < crosshairRow()) {
-            e.category = to0;
-            e.sub = "";
-            status = "Перенесён: " + categoryName(to0);
-            return;
-        }
-        for (int i = 0; i < tabs().length; i++) {
-            int[] r = tabBox(i);
-            int bx = gridLeft() + r[0];
-            if (in(x, y, bx, top() + r[1], bx + r[2], 13)) {
-                e.sub = tabs()[i];
-                status = "Перенесён: " + tabs()[i];
-                return;
-            }
-        }
-        List<Config.Entry> list = shown();
-        for (int i = 0; i < columns() * gridRows() && scroll * columns() + i <= list.size() + 1; i++) {
-            if (!in(x, y, tileX(i), tileY(i), tileX(i) + 52, 56)) continue;
-            int index = Math.clamp(scroll * columns() + i - 1, 0, list.size() - 1);
-            Config.Entry target = list.get(index);
-            if (target == e) return;
-            int to = config.packs.indexOf(target);
-            config.packs.remove(e);
-            config.packs.add(to, e);
-            status = "Порядок изменён: дальше в списке — выше приоритет";
-            return;
-        }
-    }
-
-    void studioSaved(String file, int target) {
-        Config.Entry entry = config.packs.stream().filter(e -> e.file.equals(file)).findFirst().orElse(null);
-        if (entry == null) {
-            entry = new Config.Entry(file, target);
-            config.packs.add(entry);
-        }
-        entry.selected = true;
-        exclusive(entry);
-        focus = entry;
-        category = target;
-        cross = false;
-        tab = "";
-        Previews.forget(file);
-        boolean already = config.applied.contains(entry.id());
-        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
-        // the pack list did not change, so ask for the new texture ourselves
-        if (already) minecraft.reloadResourcePacks();
-    }
-
-    /** Removes a drawing made in the studio, so the vanilla texture comes back. */
-    void studioRemoved(String file) {
-        config.packs.removeIf(e -> e.file.equals(file));
-        focus = null;
-        cross = false;
-        Previews.forget(file);
-        Path folder = minecraft.getResourcePackDirectory().resolve(file);
-        if (Files.exists(folder)) {
-            try (var walk = Files.walk(folder)) {
-                for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
-            } catch (IOException e) {
-                status = "Не удалось удалить рисунок";
-                return;
-            }
-        }
-        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
-    }
-
-    /** Slanted two-colour title with a pulsing four-point star. */
-    private void logo(GuiGraphicsExtractor g) {
-        String first = "§l§oAURORA ", second = "§l§oPACK";
-        int firstWidth = font.width(first);
-        int total = firstWidth + font.width(second) + 14;
-        int accent = ThemeArt.RIM[theme()] | 0xFF000000;
-        g.pose().pushMatrix();
-        // centred over the window and the category panel together
-        float centre = (Math.min(left(), sideX()) + Math.max(right(), sideX() + sideW())) / 2f;
-        g.pose().translate(centre - total * 1.5f, top() - (dock() == 1 ? 30 : 0) - 33);
-        g.pose().scale(3f, 3f);
-        // star
-        int size = 4 + (int) (Util.getMillis() / 500 % 2);
-        for (int d = -size; d <= size; d++) {
-            int half = (size - Math.abs(d)) / 3;
-            g.fill(4 - half, 4 + d, 5 + half, 5 + d, accent);
-            g.fill(4 + d, 4 - half, 5 + d, 5 + half, accent);
-        }
-        g.fill(3, 3, 6, 6, 0xFFFFFFFF);
-        for (int d = 1; d >= -1; d -= 2) {
-            g.text(font, first, 14 + d, 1, 0xA0000000, false);
-            g.text(font, second, 14 + firstWidth + d, 1, 0xA0000000, false);
-        }
-        g.text(font, first, 14, 0, 0xFFF4F6FF, true);
-        g.text(font, second, 14 + firstWidth, 0, accent, true);
-        g.pose().popMatrix();
-    }
-
-    private void headerButtons(GuiGraphicsExtractor g, Theme t) {
-        int x2 = right() - 6;
-        button(g, mainRight() + 14, bottom() - 20, x2, 14, t.item(), "✎ Студия");
-        button(g, x2 - 34, top() + 4, x2 - 18, 14, t.item(), "⇪");
-        button(g, x2 - 16, top() + 4, x2, 14, t.item(), "⌨");
-    }
-
-    private static void icon(GuiGraphicsExtractor g, Previews.Preview p, int x, int y) {
-        int sheetHeight = Math.max(32, 32 * p.height() / Math.max(1, p.width()));
-        g.blit(RenderPipelines.GUI_TEXTURED, p.icon(), x, y, 0, 0, 32, 32, 32, sheetHeight);
-    }
-
-    private static String title(Config.Entry e) {
-        return e.file.toLowerCase(Locale.ROOT).endsWith(".zip") ? e.file.substring(0, e.file.length() - 4) : e.file;
-    }
-
-    /** Right window: the player, the pack clicked last and the two main buttons. */
-    private void preview(GuiGraphicsExtractor g, Theme t) {
-        int x1 = mainRight() + 14, x2 = right() - 6, cx = (x1 + x2) / 2;
-        g.text(font, Lang.t("Выбрано: ") + selectedTotal, x1, top() + 8, t.text(), false);
-        int modelBottom = top() + 20 + (panelHeight() - 20) / 2;
-        Ui.round(g, x1, top() + 20, x2, modelBottom, t.item());
-        if (minecraft.player != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, top() + 22, x2, modelBottom - 2,
-                    (modelBottom - top() - 20) * 2 / 5, 0.0625F, mouseX, mouseY, minecraft.player);
-        }
-        if (focus != null && config.packs.contains(focus)) {
-            Previews.Preview p = Previews.get(focus.file, focus.category);
-            int y = modelBottom + 4;
-            if (p.icon() != null && bottom() - y > 90) {
-                icon(g, p, cx - 16, y);
-                y += 36;
-            }
-        }
-    }
-
-    @Override
-    protected void init() {
-        // the window may have been resized
-        laidOut = null;
-        for (int i = config.packs.size() - 1; i >= 0; i--) {
-            if (config.packs.get(i).selected) exclusive(config.packs.get(i));
-        }
-        config.save();
-        if (pane == null) pane = new CrosshairPane(this, config);
-        search = new EditBox(font, 0, 0, 150, 16, Component.literal("Поиск"));
-        search.setMaxLength(32);
-        search.setValue(pane.query);
-        search.setHint(Component.literal(Lang.t("Поиск прицела")));
-        search.setResponder(value -> {
-            pane.query = value;
-            scroll = 0;
-        });
-        search.visible = cross;
-        addWidget(search);
-        if (cross) pane.open();
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x(), y = event.y();
-        pressedAt = Util.getMillis();
-        pressX = x;
-        pressY = y;
-        if (picking) {
-            clickPicker(x, y);
-            return true;
-        }
-        boolean grip = vertical() ? in(x, y, sideX(), sideY(), sideX() + sideW(), 16)
-                : in(x, y, sideX(), sideY(), sideX() + 18, 24);
-        if (grip) {
-            movingSide = true;
-            return true;
-        }
-        if (in(x, y, left() + 6, top() + 4, left() + 76, 18)) {
-            movingWindow = true;
-            grabX = x - config.offsetX;
-            grabY = y - config.offsetY;
-            return true;
-        }
-        if (in(x, y, left() + 99, top() + 5, left() + 115, 16)) {
-            minecraft.gui.setScreen(new SettingsScreen(config, this));
-            return true;
-        }
-        if (in(x, y, left() + 79, top() + 5, left() + 95, 16)) {
-            picking = true;
-            return true;
-        }
-        for (int i = 0; i < tabs().length; i++) {
-            int[] r = tabBox(i);
-            int bx = gridLeft() + r[0];
-            if (!in(x, y, bx, top() + r[1], bx + r[2], 13)) continue;
-            String name = i == 0 && cross ? "" : tabs()[i];
-            if (moving != null) {
-                moving.category = category;
-                moving.sub = name;
-                moving = null;
-                config.save();
-                status = "Перенесён: " + tabs()[i];
-            }
-            tab = name;
-            scroll = 0;
-            switched = Util.getMillis();
-            return true;
-        }
-        int picked = categoryAt(x, y);
-        if (picked >= 0) {
-            int[] c = cell(picked - sideScroll);
-            boolean onCross = x >= c[0] + c[2] - 10 && (vertical() || y < c[1] + 9);
-            if (picked == crosshairRow()) {
-                moving = null;
-                cross = true;
-                tab = "";
-                scroll = 0;
-                pane.open();
-                status = "Клик: предпросмотр, двойной клик: применить";
-            } else if (picked == sideCount() - 1) {
-                moving = null;
-                minecraft.gui.setScreen(new NameScreen(config, this));
-            } else if (isCustom(picked) && onCross) {
-                moving = null;
-                deleteCategory(picked);
-            } else {
-                if (moving != null) {
-                    moving.category = picked;
-                    moving.sub = "";
-                    moving = null;
-                    config.save();
-                    status = "Перенесён: " + categoryName(picked);
-                }
-                cross = false;
-                setFocused(null);
-                category = picked;
-                tab = "";
-                scroll = 0;
-                switched = Util.getMillis();
-            }
-            return true;
-        }
-        if (in(x, y, mainRight() + 14, bottom() - 20, right() - 6, 14)) {
-            minecraft.gui.setScreen(new StudioScreen(this, category));
-            return true;
-        }
-        if (cross && pane.click(x, y, doubleClick)) return true;
-        List<Config.Entry> list = cross ? List.of() : shown();
-        int page = cross ? 0 : columns() * gridRows();
-        for (int i = 0; i < page && scroll * columns() + i <= list.size() + 1; i++) {
-            int tx = tileX(i), ty = tileY(i);
-            if (!in(x, y, tx, ty, tx + 52, 56)) continue;
-            int index = scroll * columns() + i;
-            if (index == list.size() + 1) {
-                scan();
-                return true;
-            }
-            if (index == 0) {
-                list.forEach(p -> p.selected = false);
-                focus = null;
-                config.save();
-                status = "Стандартный вид: нажмите «Применить»";
-                return true;
-            }
-            Config.Entry e = list.get(index - 1);
-            boolean controls = y < ty + 13;
-            if (controls && x >= tx + 38) {
-                config.packs.remove(e);
-                moving = null;
-                status = "Убран из библиотеки. Файл сохранён";
-            } else if (controls && x < tx + 16) {
-                moving = e;
-                status = "Выберите категорию слева";
-                return true;
-            } else if (controls && x >= tx + 18 && x < tx + 34) {
-                moveUp(list, index - 1);
-            } else {
-                // selected on release, unless the tile gets dragged
-                dragEntry = e;
-                return true;
-            }
-            config.save();
-            return true;
-        }
-        int x1 = mainRight() + 14, x2 = right() - 6;
-        if (in(x, y, x2 - 16, top() + 4, x2, 14)) {
-            minecraft.gui.setScreen(new KeyBindsScreen(this, minecraft.options));
-            return true;
-        }
-        if (in(x, y, x2 - 34, top() + 4, x2 - 18, 14)) {
-            share();
-            return true;
-        }
-        if (in(x, y, left() + 70, bottom() + 5, left() + 170, 16)) {
-            share();
-            return true;
-        }
-        if (in(x, y, left() + 4, bottom() + 5, left() + 64, 16)) {
-            onClose();
-            return true;
-        }
-        if (in(x, y, right() - 102, bottom() + 5, right() - 4, 16)) {
-            if (cross) pane.apply();
-            else apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
-        } else if (in(x, y, right() - 172, bottom() + 5, right() - 108, 16)) {
-            if (cross) {
-                pane.reset();
-            } else {
-                config.packs.forEach(e -> e.selected = false);
-                apply(List.of());
-            }
         } else {
-            return super.mouseClicked(event, doubleClick);
+            dragging = false;
+            double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
+            int i = sideAt(x, y);
+            if (i >= 0 && i < crosshairRow()) {
+                e.category = i;
+                e.sub = "";
+                say("Перенесён: " + categoryName(i));
+            } else {
+                reorder(e, x, y);
+            }
         }
+        config.save();
         return true;
     }
 
-    private boolean sharing;
-
-    private void share() {
-        if (sharing) return;
-        sharing = true;
-        status = "Собираю мод для друга…";
-        String json = new Gson().toJson(config);
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                return "Паков внутри: " + Share.export(json) + ". Отправь другу " + Share.FILE;
-            } catch (IOException | RuntimeException e) {
-                LoggerFactory.getLogger("rpm").error("Export failed", e);
-                return "Не удалось создать файл";
+    /** Dropping a card on another puts it there; later in the list means higher priority. */
+    private void reorder(Config.Entry e, double x, double y) {
+        List<Config.Entry> list = shown();
+        for (int slot = 0; slot < 6; slot++) {
+            int[] c = card(slot);
+            Config.Entry target = entryAt(list, scroll * 3 + slot);
+            if (target != null && target != e && in(x, y, c[0], c[1], c[2], c[3])) {
+                int to = config.packs.indexOf(target);
+                config.packs.remove(e);
+                config.packs.add(to, e);
+                return;
             }
-        }, Util.ioPool()).thenAcceptAsync(result -> {
-            sharing = false;
-            status = result;
-            notice = result;
-            notifiedAt = Util.getMillis();
-            // explain where the new file is and what to do with it
-            if (closing == 0) minecraft.gui.setScreen(new FriendScreen(this));
-        }, minecraft);
+        }
     }
 
-    /** Lower in the list means higher priority in game. */
-    private void moveUp(List<Config.Entry> list, int index) {
-        if (index == 0) return;
-        int a = config.packs.indexOf(list.get(index));
-        int b = config.packs.indexOf(list.get(index - 1));
-        java.util.Collections.swap(config.packs, a, b);
+    @Override
+    public boolean mouseScrolled(double sx, double sy, double dx, double dy) {
+        double x = (sx - originX) / scale;
+        int step = (int) Math.signum(dy);
+        if (page == CATALOG && x < 228) sideScroll -= step;
+        else scroll = Math.max(0, scroll - step);
+        return true;
     }
 
-    /** Talismans, swords, maces, items and apple skins: single pictures that can always be swapped. */
-    private static final List<Integer> ITEM_CATEGORIES = List.of(0, 2, 3, 4, 9);
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        Path dir = minecraft.getResourcePackDirectory();
+        if (page == CONFIGS) {
+            for (Path file : files) {
+                try {
+                    String name = Presets.importZip(file, dir);
+                    reloadPresets(name == null ? "" : name);
+                    say(name == null ? "Это не конфиг" : "Конфиг добавлен: " + name);
+                } catch (IOException | RuntimeException e) {
+                    LoggerFactory.getLogger("rpm").error("Cannot import", e);
+                    say("Не получилось");
+                }
+            }
+            return;
+        }
+        if (cross) {
+            pane.addFiles(files);
+            return;
+        }
+        int target = category;
+        String targetTab = tab;
+        CompletableFuture.supplyAsync(() -> files.stream().map(f -> copy(f, dir)).filter(n -> n != null).toList(), Util.ioPool())
+                .thenAcceptAsync(names -> {
+                    for (String name : names) {
+                        config.packs.removeIf(e -> e.file.equals(name));
+                        Config.Entry entry = new Config.Entry(name, target);
+                        entry.sub = targetTab;
+                        config.packs.add(entry);
+                    }
+                    config.save();
+                    status = "Добавлено: " + names.size() + " из " + files.size();
+                }, minecraft);
+    }
+
+    @Override
+    public void onClose() {
+        if (closing == 0) closing = Util.getMillis();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    /* ---------- loading and saving packs ---------- */
 
     /** Leaves only this pack selected among those that change the same thing. */
     private void exclusive(Config.Entry chosen) {
@@ -1074,6 +909,28 @@ public class PackScreen extends Screen {
         }
     }
 
+    private void share() {
+        if (sharing) return;
+        sharing = true;
+        status = "Собираю мод для друга…";
+        String json = new Gson().toJson(config);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return "Паков внутри: " + Share.export(json) + ". Отправь другу " + Share.FILE;
+            } catch (IOException | RuntimeException e) {
+                LoggerFactory.getLogger("rpm").error("Export failed", e);
+                return "Не удалось создать файл";
+            }
+        }, Util.ioPool()).thenAcceptAsync(result -> {
+            sharing = false;
+            status = result;
+            notice = result;
+            notifiedAt = Util.getMillis();
+            // explain where the new file is and what to do with it
+            if (closing == 0) minecraft.gui.setScreen(new FriendScreen(this));
+        }, minecraft);
+    }
+
     /** Adds packs from the resourcepacks folder that are not in the library yet to the open category. */
     private void scan() {
         int added = 0;
@@ -1108,29 +965,6 @@ public class PackScreen extends Screen {
         }
     }
 
-    @Override
-    public void onFilesDrop(List<Path> files) {
-        if (cross) {
-            pane.addFiles(files);
-            return;
-        }
-        Path dir = minecraft.getResourcePackDirectory();
-        int target = category;
-        String targetTab = tab;
-        status = "Импорт…";
-        CompletableFuture.supplyAsync(() -> files.stream().map(f -> copy(f, dir)).filter(n -> n != null).toList(), Util.ioPool())
-                .thenAcceptAsync(names -> {
-                    for (String name : names) {
-                        config.packs.removeIf(e -> e.file.equals(name));
-                        Config.Entry entry = new Config.Entry(name, target);
-                        entry.sub = targetTab;
-                        config.packs.add(entry);
-                    }
-                    config.save();
-                    status = "Добавлено: " + names.size() + " из " + files.size();
-                }, minecraft);
-    }
-
     /** Returns the file name, or null if this is not a resource pack ZIP or the copy failed. */
     static String copy(Path source, Path dir) {
         String name = source.getFileName().toString();
@@ -1145,25 +979,40 @@ public class PackScreen extends Screen {
         }
     }
 
-    @Override
-    public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (in(x, y, sideX(), sideY(), sideX() + sideW(), sideH())) {
-            sideScroll -= (int) Math.signum(dy);
-            return true;
+    void studioSaved(String file, int target) {
+        Config.Entry entry = config.packs.stream().filter(e -> e.file.equals(file)).findFirst().orElse(null);
+        if (entry == null) {
+            entry = new Config.Entry(file, target);
+            config.packs.add(entry);
         }
-        int tiles = cross ? pane.count() : shown().size() + 2;
-        int max = Math.max(0, (tiles + columns() - 1) / columns() - gridRows());
-        scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, max);
-        return true;
+        entry.selected = true;
+        exclusive(entry);
+        focus = entry;
+        category = target;
+        cross = false;
+        tab = "";
+        Previews.forget(file);
+        boolean already = config.applied.contains(entry.id());
+        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+        // the pack list did not change, so ask for the new texture ourselves
+        if (already) minecraft.reloadResourcePacks();
     }
 
-    @Override
-    public void onClose() {
-        if (closing == 0) closing = Util.getMillis();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+    /** Removes a drawing made in the studio, so the vanilla texture comes back. */
+    void studioRemoved(String file) {
+        config.packs.removeIf(e -> e.file.equals(file));
+        focus = null;
+        cross = false;
+        Previews.forget(file);
+        Path folder = minecraft.getResourcePackDirectory().resolve(file);
+        if (Files.exists(folder)) {
+            try (var walk = Files.walk(folder)) {
+                for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+            } catch (IOException e) {
+                status = "Не удалось удалить рисунок";
+                return;
+            }
+        }
+        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
     }
 }

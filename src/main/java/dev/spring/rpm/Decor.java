@@ -35,6 +35,11 @@ final class Decor {
                 height = 474;
             }
             default -> {
+                if (theme >= 8) {
+                    Identifier custom = Identifier.fromNamespaceAndPath("rpm", "textures/full/" + theme + ".png");
+                    g.blit(RenderPipelines.GUI_TEXTURED, custom, x1, y1, 0, 0, x2 - x1, y2 - y1, x2 - x1, y2 - y1);
+                    g.fill(x1, y1, x2, y2, 0x90000000);
+                }
                 return;
             }
         }

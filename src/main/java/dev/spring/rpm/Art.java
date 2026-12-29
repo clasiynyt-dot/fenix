@@ -51,7 +51,7 @@ final class Art {
         int accent = PackScreen.THEMES[theme].accent() & 0xFFFFFF;
         // a colour picked in the settings replaces the theme's own three
         boolean picked = Palette.picked();
-        int[] colors = picked ? new int[] {accent, blend(accent, 0xFFFFFF, 0.45), blend(accent, 0, 0.45)} : FLOW[theme];
+        int[] colors = picked ? new int[] {accent, blend(accent, 0xFFFFFF, 0.45), blend(accent, 0, 0.45)} : FLOW[theme % FLOW.length];
         // the pattern repeats every 256 rows, so scrolling over two periods never shows a seam
         Identifier id = texture("flow" + theme + (picked ? "c" + accent : ""), 128, 512, (x, y) -> {
             double phase = (y / 256.0 + x / 128.0 * 0.6) * 3;

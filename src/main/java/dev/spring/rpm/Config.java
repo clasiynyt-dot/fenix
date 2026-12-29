@@ -48,6 +48,8 @@ public class Config {
     public int language;
     /** Index in Palette, 0 keeps the theme colours. */
     public int color;
+    /** Pack files marked with a star. */
+    public List<String> favorites = new ArrayList<>();
     /** Swap item pictures at once even when the result will not look exactly like the pack. */
     public boolean fastAnyway;
     /** Packs shown without a reload, lowest priority first. */

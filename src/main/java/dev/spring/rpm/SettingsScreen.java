@@ -89,7 +89,7 @@ public class SettingsScreen extends Screen {
         int x = left(), y = top(), rx = rightX(), rw = rightW();
         int theme = Math.floorMod(config.theme, PackScreen.THEMES.length);
         ThemeArt.use(theme);
-        Ui.round(g, x - 1, y - 1, x + w() + 1, y + h() + 1, ThemeArt.RIM[theme]);
+        Ui.round(g, x - 1, y - 1, x + w() + 1, y + h() + 1, ThemeArt.RIM[theme % ThemeArt.RIM.length]);
         Art.panel(g, x, y, x + w(), y + h(), theme);
         if (Particles.handles(theme)) Particles.draw(g, theme, x, y, x + w(), y + h());
         g.text(font, Lang.t("Настройки"), x + 10, y + 10, 0xFFFFFFFF, false);
