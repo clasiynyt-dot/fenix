@@ -39,7 +39,7 @@ final class Lang {
             Зеркало: ВЫКЛ=Mirror: OFF|Сохранить и надеть=Save and apply|Отмена=Undo|Очистить=Clear|Талисман=Totem|\
             Меч=Sword|Булава=Mace|Золотое яблоко=Golden apple|Перка=Pearl|Нагрудник=Chestplate|\
             ЛКМ рисовать, ПКМ стереть, Ctrl+Z отмена=Left draws, right erases, Ctrl+Z undoes|\
-            Новая категория=New category|Конфиги=Configs|Каталог=Catalog|Избранные=Favorites|\
+            Новая категория=New category|+ Создать конфиг=+ New config|Конфиги=Configs|Каталог=Catalog|Избранные=Favorites|\
             Выбери карточку=Pick a card|Готово=Done|⌨ Клавиша=⌨ Key|Времена года=Seasons|Кастомные=Custom themes|\
             Жидкий хром=Liquid chrome|Багровый=Crimson|Фиалковый=Violet|Океан=Ocean|Изумруд=Emerald|Закат=Sunset|\
             Золото=Gold|Сакура=Sakura|+ Создать конфиг из выбранных паков=+ Create a config from selected packs|\

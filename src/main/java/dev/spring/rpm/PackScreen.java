@@ -3,6 +3,7 @@ package dev.spring.rpm;
 import com.google.gson.Gson;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
@@ -51,11 +52,10 @@ public class PackScreen extends Screen {
             theme("Золото", 0xFFFFD970), theme("Сакура", 0xFFFFC8E0)};
     static final int[] PANEL_BOTTOM = new int[THEMES.length];
 
-    /** Talismans, swords, maces, items and apple skins: single pictures. */
-    private static final List<Integer> ITEM_CATEGORIES = List.of(0, 2, 3, 4, 9);
     private static final int CATALOG = 0;
     private static final int FAVORITES = 1;
     private static final int CONFIGS = 2;
+    private static final int SETTINGS = 3;
     private static final int ROWS = 19;
 
     private final Config config;
@@ -85,6 +85,13 @@ public class PackScreen extends Screen {
     private List<Presets.Preset> presets = List.of();
     private int preset = -1;
     private boolean confirmDelete;
+    /** Packs in the resourcepacks folder that are not in the library, for the settings page. */
+    private List<String> found = List.of();
+    private int addCategory;
+    /** Set while a name is being typed. */
+    private java.util.function.Consumer<String> naming;
+    private String namingTitle = "";
+    private EditBox nameBox;
 
     // canvas placement, recomputed every frame
     private float scale = 1;
@@ -110,6 +117,30 @@ public class PackScreen extends Screen {
             if (config.packs.get(i).selected) exclusive(config.packs.get(i));
         }
         config.save();
+        String typed = nameBox == null ? "" : nameBox.getValue();
+        nameBox = new EditBox(font, 0, 0, 200, 20, Component.literal("name"));
+        nameBox.setMaxLength(24);
+        nameBox.setValue(typed);
+        nameBox.visible = naming != null;
+        addWidget(nameBox);
+    }
+
+    private void askName(String title, String initial, java.util.function.Consumer<String> done) {
+        naming = done;
+        namingTitle = title;
+        nameBox.setValue(initial);
+        nameBox.visible = true;
+        setFocused(nameBox);
+    }
+
+    private void endName(boolean accept) {
+        String value = nameBox.getValue().trim();
+        java.util.function.Consumer<String> done = naming;
+        if (accept && value.isEmpty()) return;
+        naming = null;
+        nameBox.visible = false;
+        setFocused(null);
+        if (accept) done.accept(value);
     }
 
     int themeIndex() { return Math.floorMod(config.theme, THEMES.length); }
@@ -241,15 +272,22 @@ public class PackScreen extends Screen {
         return Identifier.fromNamespaceAndPath("rpm", "textures/" + folder + "/" + theme + ".png");
     }
 
-    /** The theme picture over the whole window, and its blurred copy behind the glass panel. */
-    private void background(GuiGraphicsExtractor g) {
-        float vx = -originX / scale, vy = -originY / scale;
-        float vw = width / scale, vh = height / scale;
-        float cover = Math.max(vw / 16f, vh / 9f);
-        int w = (int) Math.ceil(cover * 16), h = (int) Math.ceil(cover * 9);
-        int x = Math.round(vx + (vw - w) / 2), y = Math.round(vy + (vh - h) / 2);
-        g.blit(RenderPipelines.GUI_TEXTURED, picture("full", themeIndex()), x, y, 0, 0, w, h, w, h);
-        g.blit(RenderPipelines.GUI_TEXTURED, picture("blur", themeIndex()), 56, 41, 56 - x, 41 - y, 848, 458, w, h);
+    /** The theme picture fills the window itself, row by row where the corners are round. */
+    private void window(GuiGraphicsExtractor g) {
+        int[] corner = {14, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1};
+        Ui.corner = corner;
+        Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
+        Identifier id = picture("full", themeIndex());
+        for (int i = 0; i < corner.length; i++) {
+            int inset = corner[i];
+            for (int y : new int[] {39 + i, 500 - i}) {
+                g.blit(RenderPipelines.GUI_TEXTURED, id, 54 + inset, y, inset, y - 39 + 9, 852 - inset * 2, 1,
+                        852, 480);
+            }
+        }
+        int top = 39 + corner.length;
+        g.blit(RenderPipelines.GUI_TEXTURED, id, 54, top, 0, top - 39 + 9, 852, 501 - corner.length - top, 852, 480);
+        Ui.round(g, 54, 39, 906, 501, 0x8C08090C);
     }
 
     @Override
@@ -259,7 +297,7 @@ public class PackScreen extends Screen {
             minecraft.gui.setScreen(null);
             return;
         }
-        scale = Math.min(width / 960f, height / 540f);
+        scale = Math.min(width / 960f, height / 540f) * 0.86f;
         originX = (width - 960 * scale) / 2;
         originY = (height - 540 * scale) / 2;
         mx = (mouseX - originX) / scale;
@@ -269,14 +307,13 @@ public class PackScreen extends Screen {
         g.pose().pushMatrix();
         g.pose().translate(originX, originY);
         g.pose().scale(scale, scale);
-        background(g);
-        Ui.corner = new int[] {14, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1};
-        Ui.round(g, 53, 38, 907, 502, 0x50FFFFFF);
-        Ui.round(g, 54, 39, 906, 501, 0xC8090A0E);
+        window(g);
         if (Particles.handles(themeIndex())) Particles.draw(g, themeIndex(), 56, 41, 904, 499);
         header(g);
         if (picking) {
             picker(g);
+        } else if (page == SETTINGS) {
+            settings(g);
         } else if (page == CONFIGS) {
             configs(g);
         } else {
@@ -293,19 +330,27 @@ public class PackScreen extends Screen {
             box(g, 480 - w / 2, 8, w, 22, 0xC02E9E4F, 0x80FFFFFF);
             centered(g, note, 480, 15, w, 1, 0xFFFFFFFF);
         }
+        if (naming != null) nameDialog(g);
         g.pose().popMatrix();
-        model(g, mouseX, mouseY);
+        if (naming == null) {
+            model(g, mouseX, mouseY);
+        } else {
+            nameBox.setX(Math.round(originX + 350 * scale));
+            nameBox.setY(Math.round(originY + 252 * scale));
+            nameBox.setWidth(Math.round(260 * scale));
+            nameBox.extractRenderState(g, mouseX, mouseY, delta);
+        }
     }
 
     private void header(GuiGraphicsExtractor g) {
-        text(g, Lang.t(look().name()), 76, 57, 2.2f, 0xFFFFFFFF);
+        text(g, "Aurora Pack", 76, 57, 2.4f, 0xFFFFFFFF);
         String[] nav = {"Избранные", "Студия", "Каталог", "Конфиги"};
         int[] x = {375, 496, 608, 725};
         for (int i = 0; i < 4; i++) {
             boolean chosen = i == 0 && page == FAVORITES || i == 2 && page == CATALOG || i == 3 && page == CONFIGS;
             pill(g, x[i], 56, 100, 29, Lang.t(nav[i]), chosen);
         }
-        pill(g, 847, 56, 36, 29, "⚙", false);
+        pill(g, 847, 56, 36, 29, "⚙", page == SETTINGS);
     }
 
     private void sidebar(GuiGraphicsExtractor g) {
@@ -362,10 +407,10 @@ public class PackScreen extends Screen {
                 centered(g, "+", x + w / 2f, y + h / 2f - 26, w, 4, 0xFFFFFFFF);
                 centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 20, w, 1, 0xFFFFFFFF);
             } else if (vanilla) {
-                if (category < icons.length) item(g, icons[category], x + w / 2f - 36, y + h / 2f - 44, 72);
+                if (category < icons.length) item(g, icons[category], x + w / 2f - 26, y + h / 2f - 34, 52);
                 text(g, Lang.t("Стандарт"), x + 11, y + h - 20, 1.2f, 0xFFFFFFFF);
             } else if (e != null) {
-                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 40, y + h / 2 - 48, 80);
+                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 28, y + h / 2 - 36, 56);
                 text(g, "#" + (list.indexOf(e) + 1), x + 11, y + h - 20, 1.2f, 0xFFFFFFFF);
                 text(g, config.favorites.contains(e.file) ? "★" : "☆", x + w - 18, y + 8, 1.4f, 0xFFFFFFFF);
                 if (hover) {
@@ -374,7 +419,7 @@ public class PackScreen extends Screen {
                 }
             }
         }
-        if (dragging && dragEntry != null) picture(g, dragEntry, (int) mx - 32, (int) my - 32, 64);
+        if (dragging && dragEntry != null) picture(g, dragEntry, (int) mx - 24, (int) my - 24, 48);
         if (total == 0) text(g, Lang.t("Здесь пока пусто"), 242, cardTop() + 20, 1.2f, 0xFFFFFFFF);
     }
 
@@ -389,13 +434,10 @@ public class PackScreen extends Screen {
         if (cross) {
             pane.drawPreview(g);
         } else if (focus != null && config.packs.contains(focus)) {
-            picture(g, focus, 718, 116, 120);
-            Ui.round(g, 716, 240, 840, 250, 0x30FFFFFF);
+            picture(g, focus, 685, 402, 36);
             text(g, "#" + (config.packs.stream().filter(e -> e.category == focus.category).toList().indexOf(focus) + 1),
-                    685, 402, 2.2f, 0xFFFFFFFF);
-            text(g, Lang.t(categoryName(focus.category)), 685, 427, 1, 0x99FFFFFF);
-        } else {
-            centered(g, Lang.t("Выбери карточку"), 778, 180, 200, 1.2f, 0x99FFFFFF);
+                    730, 405, 1.8f, 0xFFFFFFFF);
+            text(g, Lang.t(categoryName(focus.category)), 730, 427, 1, 0x99FFFFFF);
         }
         pill(g, 685, 447, 86, 27, Lang.t("Цвет"), false);
         pill(g, 782, 447, 90, 27, Lang.t("Готово"), true);
@@ -403,10 +445,10 @@ public class PackScreen extends Screen {
 
     /** The player looks at the cursor; drawn in screen pixels, outside the scaled canvas. */
     private void model(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        if (picking || cross || page == CONFIGS || minecraft.player == null) return;
-        int x1 = Math.round(originX + 728 * scale), y1 = Math.round(originY + 252 * scale);
-        int x2 = Math.round(originX + 828 * scale), y2 = Math.round(originY + 398 * scale);
-        InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.round(58 * scale), 0.0625F,
+        if (picking || cross || page == CONFIGS || page == SETTINGS || minecraft.player == null) return;
+        int x1 = Math.round(originX + 678 * scale), y1 = Math.round(originY + 108 * scale);
+        int x2 = Math.round(originX + 878 * scale), y2 = Math.round(originY + 396 * scale);
+        InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.round(108 * scale), 0.0625F,
                 mouseX, mouseY, minecraft.player);
     }
 
@@ -444,32 +486,136 @@ public class PackScreen extends Screen {
     private static final String[] ACTIONS = {"Применить", "Переделать (взять выбранное)", "Переименовать",
             "Скинуть другу", "Открыть папку", "Удалить"};
 
+    private void packPicture(GuiGraphicsExtractor g, Presets.Item pack, int x, int y, int size) {
+        Previews.Preview p = Previews.get(pack.file, pack.category);
+        if (p.icon() != null) icon(g, p, x, y, size);
+        else centered(g, "?", x + size / 2f, y + size / 4f, size, 2, 0xFFFFFFFF);
+    }
+
     private void configs(GuiGraphicsExtractor g) {
         box(g, 71, 102, 420, 382, 0x0CFFFFFF, 0x30FFFFFF);
-        pill(g, 83, 112, 396, 26, Lang.t("+ Создать конфиг из выбранных паков"), true);
-        scroll = Math.clamp(scroll, 0, Math.max(0, presets.size() - 10));
-        for (int row = 0; row < 10 && scroll + row < presets.size(); row++) {
+        pill(g, 83, 112, 230, 22, Lang.t("+ Создать конфиг"), true);
+        scroll = Math.clamp(scroll, 0, Math.max(0, presets.size() - 8));
+        for (int row = 0; row < 8 && scroll + row < presets.size(); row++) {
             Presets.Preset p = presets.get(scroll + row);
-            String label = p.name + "  ·  " + Lang.t("паков: ") + p.packs.size();
-            pill(g, 83, 146 + row * 30, 396, 26, label, scroll + row == preset);
+            int y = 144 + row * 40;
+            boolean chosen = scroll + row == preset;
+            box(g, 83, y, 396, 36, over(83, y, 396, 36) ? 0x1CFFFFFF : 0x0AFFFFFF,
+                    chosen ? look().accent() : 0x30FFFFFF);
+            text(g, font.plainSubstrByWidth(p.name, 120), 93, y + 14, 1, 0xFFFFFFFF);
+            for (int i = 0; i < Math.min(8, p.packs.size()); i++) packPicture(g, p.packs.get(i), 222 + i * 31, y + 5, 26);
         }
         if (presets.isEmpty()) text(g, Lang.t("Конфигов пока нет"), 92, 160, 1.2f, 0x99FFFFFF);
-        text(g, Lang.t("Перетащи сюда ZIP от друга, чтобы добавить"), 83, 464, 1, 0x99FFFFFF);
+        text(g, Lang.t("Перетащи сюда ZIP от друга, чтобы добавить"), 83, 468, 1, 0x99FFFFFF);
         box(g, 505, 102, 384, 382, 0x0CFFFFFF, 0x30FFFFFF);
         if (preset < 0 || preset >= presets.size()) {
-            centered(g, Lang.t("Выбери конфиг слева"), 697, 160, 360, 1.3f, 0x99FFFFFF);
+            centered(g, Lang.t("Выбери конфиг слева"), 697, 200, 360, 1.3f, 0x99FFFFFF);
             return;
         }
         Presets.Preset p = presets.get(preset);
-        text(g, p.name, 520, 116, 2, 0xFFFFFFFF);
-        for (int i = 0; i < Math.min(8, p.packs.size()); i++) {
-            text(g, font.plainSubstrByWidth("• " + p.packs.get(i).file, 350), 522, 146 + i * 13, 1, 0xCCFFFFFF);
+        text(g, p.name, 520, 116, 1.8f, 0xFFFFFFFF);
+        for (int i = 0; i < Math.min(18, p.packs.size()); i++) {
+            int x = 520 + i % 6 * 59, y = 142 + i / 6 * 59;
+            box(g, x, y, 54, 54, 0x0AFFFFFF, 0x30FFFFFF);
+            packPicture(g, p.packs.get(i), x + 8, y + 8, 38);
         }
-        if (p.packs.size() > 8) text(g, "…", 522, 250, 1, 0xCCFFFFFF);
+        if (p.packs.size() > 18) text(g, "+" + (p.packs.size() - 18), 522, 322, 1, 0xCCFFFFFF);
         for (int i = 0; i < ACTIONS.length; i++) {
             String label = i == 5 && confirmDelete ? "Точно удалить?" : ACTIONS[i];
-            pill(g, 520, 268 + i * 35, 354, 29, Lang.t(label), i == 0);
+            pill(g, 520 + i % 2 * 179, 396 + i / 2 * 27, 175, 22, Lang.t(label), i == 0);
         }
+    }
+
+    /* ---------- settings ---------- */
+
+    private void refreshFound() {
+        List<String> result = new ArrayList<>();
+        try (var files = Files.list(minecraft.getResourcePackDirectory())) {
+            for (Path file : files.sorted().toList()) {
+                String name = file.getFileName().toString();
+                if (config.packs.stream().noneMatch(e -> e.file.equals(name)) && isPack(file)) result.add(name);
+            }
+        } catch (IOException e) {
+            say("Не удалось открыть resourcepacks");
+        }
+        found = result;
+    }
+
+    private void settings(GuiGraphicsExtractor g) {
+        box(g, 71, 102, 380, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        text(g, Lang.t("Язык"), 85, 116, 1.3f, 0xFFFFFFFF);
+        pill(g, 85, 134, 170, 24, "Русский", config.language == 0);
+        pill(g, 265, 134, 170, 24, "English", config.language == 1);
+        text(g, Lang.t("Цвет"), 85, 176, 1.3f, 0xFFFFFFFF);
+        for (int i = 0; i < Palette.NAMES.length; i++) {
+            int x = 85 + i % 2 * 180, y = 194 + i / 2 * 30;
+            pill(g, x, y, 170, 24, Lang.t(Palette.NAMES[i]), config.color == i);
+            if (i > 0) Ui.round(g, x + 8, y + 6, x + 20, y + 18, Palette.ACCENT[i]);
+        }
+        pill(g, 85, 448, 170, 24, Lang.t("Файл для друга"), false);
+        pill(g, 265, 448, 170, 24, Lang.t("Открыть папку"), false);
+
+        box(g, 465, 102, 424, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        text(g, Lang.t("Добавить свой ресурспак в мод"), 479, 116, 1.3f, 0xFFFFFFFF);
+        pill(g, 479, 134, 396, 24, "◀ " + Lang.t(categoryName(addCategory)) + " ▶", false);
+        centered(g, Lang.t("⇩ Перетащи сюда ZIP-файл"), 677, 172, 390, 1.2f, 0xFF9CD4FF);
+        scroll = Math.clamp(scroll, 0, Math.max(0, found.size() - 8));
+        for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
+            String name = found.get(scroll + row);
+            int y = 194 + row * 35;
+            box(g, 479, y, 396, 31, over(479, y, 396, 31) ? 0x1CFFFFFF : 0x0AFFFFFF, 0x30FFFFFF);
+            Previews.Preview p = Previews.get(name, addCategory);
+            if (p.icon() != null) icon(g, p, 485, y + 4, 23);
+            text(g, font.plainSubstrByWidth(name, 340), 516, y + 12, 1, 0xFFFFFFFF);
+        }
+        if (found.isEmpty()) text(g, Lang.t("Новых паков в папке нет"), 479, 200, 1, 0x99FFFFFF);
+    }
+
+    private void addPack(String name) {
+        config.packs.removeIf(e -> e.file.equals(name));
+        config.packs.add(new Config.Entry(name, addCategory));
+        config.save();
+        say("Добавлено: " + name);
+    }
+
+    private void clickSettings(double x, double y) {
+        if (in(x, y, 85, 134, 170, 24) || in(x, y, 265, 134, 170, 24)) {
+            config.language = x < 260 ? 0 : 1;
+            Lang.english = config.language == 1;
+            config.save();
+        } else if (in(x, y, 85, 448, 170, 24)) {
+            minecraft.gui.setScreen(new FriendScreen(this));
+        } else if (in(x, y, 265, 448, 170, 24)) {
+            FriendScreen.open(minecraft.getResourcePackDirectory(), false);
+        } else if (in(x, y, 479, 134, 396, 24)) {
+            int count = CATEGORIES.length + config.categories.size();
+            addCategory = Math.floorMod(addCategory + (x < 677 ? -1 : 1), count);
+        }
+        for (int i = 0; i < Palette.NAMES.length; i++) {
+            if (in(x, y, 85 + i % 2 * 180, 194 + i / 2 * 30, 170, 24)) {
+                config.color = i;
+                Palette.apply(config);
+                config.save();
+            }
+        }
+        for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
+            if (in(x, y, 479, 194 + row * 35, 396, 31)) {
+                addPack(found.get(scroll + row));
+                refreshFound();
+                return;
+            }
+        }
+    }
+
+    /* ---------- name dialog ---------- */
+
+    private void nameDialog(GuiGraphicsExtractor g) {
+        Ui.corner = new int[] {10, 7, 5, 4, 3, 2, 1, 1, 1};
+        Ui.round(g, 54, 39, 906, 501, 0xB0000000);
+        box(g, 320, 196, 320, 148, 0xF014151B, 0x80FFFFFF);
+        centered(g, Lang.t(namingTitle), 480, 214, 300, 1.5f, 0xFFFFFFFF);
+        pill(g, 350, 302, 125, 24, Lang.t("Сохранить"), true);
+        pill(g, 485, 302, 125, 24, Lang.t("Назад"), false);
     }
 
     private void reloadPresets(String select) {
@@ -529,7 +675,7 @@ public class PackScreen extends Screen {
                     reloadPresets(p.name);
                     say("Конфиг обновлён");
                 }
-                case 2 -> minecraft.gui.setScreen(new NameScreen(this, "Новое имя", p.name, n -> saveAs(n, p.name)));
+                case 2 -> askName("Новое имя", p.name, n -> saveAs(n, p.name));
                 case 3 -> {
                     FriendScreen.open(Presets.export(p, minecraft.getResourcePackDirectory()), true);
                     say("Файл в папке aurora-configs");
@@ -558,6 +704,12 @@ public class PackScreen extends Screen {
         double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
         pressX = x;
         pressY = y;
+        if (naming != null) {
+            if (in(x, y, 350, 302, 125, 24)) endName(true);
+            else if (in(x, y, 485, 302, 125, 24)) endName(false);
+            else super.mouseClicked(event, doubleClick);
+            return true;
+        }
         int[] navX = {375, 496, 608, 725};
         for (int i = 0; i < 4; i++) {
             if (!in(x, y, navX[i], 56, 100, 29)) continue;
@@ -574,7 +726,12 @@ public class PackScreen extends Screen {
             return true;
         }
         if (in(x, y, 847, 56, 36, 29)) {
-            minecraft.gui.setScreen(new SettingsScreen(config, this));
+            page = SETTINGS;
+            picking = false;
+            cross = false;
+            moving = null;
+            scroll = 0;
+            refreshFound();
             return true;
         }
         for (int i = 0; i < 4; i++) {
@@ -596,6 +753,10 @@ public class PackScreen extends Screen {
                     config.save();
                 }
             }
+            return true;
+        }
+        if (page == SETTINGS) {
+            clickSettings(x, y);
             return true;
         }
         if (page == CONFIGS) {
@@ -628,12 +789,12 @@ public class PackScreen extends Screen {
     }
 
     private void clickConfigs(double x, double y) {
-        if (in(x, y, 83, 112, 396, 26)) {
-            minecraft.gui.setScreen(new NameScreen(this, "Имя конфига", "", n -> saveAs(n, null)));
+        if (in(x, y, 83, 112, 230, 22)) {
+            askName("Имя конфига", "", n -> saveAs(n, null));
             return;
         }
-        for (int row = 0; row < 10 && scroll + row < presets.size(); row++) {
-            if (in(x, y, 83, 146 + row * 30, 396, 26)) {
+        for (int row = 0; row < 8 && scroll + row < presets.size(); row++) {
+            if (in(x, y, 83, 144 + row * 40, 396, 36)) {
                 preset = scroll + row;
                 confirmDelete = false;
                 return;
@@ -641,7 +802,7 @@ public class PackScreen extends Screen {
         }
         if (preset < 0 || preset >= presets.size()) return;
         for (int i = 0; i < ACTIONS.length; i++) {
-            if (in(x, y, 520, 268 + i * 35, 354, 29)) {
+            if (in(x, y, 520 + i % 2 * 179, 396 + i / 2 * 27, 175, 22)) {
                 action(i);
                 return;
             }
@@ -659,10 +820,10 @@ public class PackScreen extends Screen {
         int i = sideAt(x, y);
         if (i < 0) return false;
         if (i > crosshairRow()) {
-            minecraft.gui.setScreen(new NameScreen(this, "Новая категория", "", name -> {
+            askName("Новая категория", "", name -> {
                 config.categories.add(name);
                 config.save();
-            }));
+            });
         } else if (i == crosshairRow()) {
             cross = true;
             moving = null;
@@ -817,6 +978,14 @@ public class PackScreen extends Screen {
             }
             return;
         }
+        if (page == SETTINGS) {
+            for (Path file : files) {
+                String name = copy(file, dir);
+                if (name != null) addPack(name);
+            }
+            refreshFound();
+            return;
+        }
         if (cross) {
             pane.addFiles(files);
             return;
@@ -838,6 +1007,10 @@ public class PackScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (naming != null) {
+            endName(false);
+            return;
+        }
         if (closing == 0) closing = Util.getMillis();
     }
 
@@ -871,7 +1044,7 @@ public class PackScreen extends Screen {
         List<String> instant = new ArrayList<>();
         for (Config.Entry e : config.packs) {
             if (chosen.contains(e.id()) && InstantSword.supports(e.file,
-                    config.fastAnyway && ITEM_CATEGORIES.contains(e.category))) {
+                    false)) {
                 chosen.remove(e.id());
                 instant.add(e.file);
             }
