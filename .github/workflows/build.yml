@@ -1,4 +1,4 @@
-name: build
+    name: build
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -14,7 +14,7 @@ jobs:
           python3 - <<'PY'
           import glob, os, re, subprocess, zipfile
 
-          wanted = re.compile(r"/(CommandEncoder|GpuDevice|GpuTexture|TextureAtlas|TextureAtlasSprite|SpriteContents|AtlasManager|NativeImage|GuiRenderer|GuiItemAtlas|GameRenderer|ItemStackRenderState|TrackingItemStackRenderState)(\$\w+)?\.class$")
+          wanted = re.compile(r"/(CommandEncoder|GpuDevice|GpuTexture|TextureAtlas|TextureAtlasSprite|SpriteContents|AtlasManager|NativeImage|GuiRenderer|GuiItemAtlas|GameRenderer|ItemStackRenderState|TrackingItemStackRenderState|ItemModelResolver|ItemModels|ModelManager|ClientItem|CuboidItemModelWrapper|BlockModelWrapper|ItemModel)(\$\w+)?\.class$")
           classes, jars = {}, []
           home = os.path.expanduser("~")
           for root in (home + "/.gradle", home + "/.m2", ".gradle", "build"):
