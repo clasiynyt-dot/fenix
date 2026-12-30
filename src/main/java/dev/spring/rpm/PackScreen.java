@@ -45,7 +45,7 @@ public class PackScreen extends Screen {
 
     // 0..7 are the seasons tab, 8..15 the custom tab
     static final Theme[] THEMES = {theme("Прозрачная", 0xFFE8ECF8), theme("Зимняя", 0xFF9CD4FF),
-            theme("Летняя", 0xFFB8F56A), theme("Чёрно-серая", 0xFFC8C8D0), theme("Осенняя", 0xFFFFB84A),
+            theme("Летняя", 0xFFB8F56A), theme("Мрамор", 0xFFD8D8D8), theme("Осенняя", 0xFFFFB84A),
             theme("Хэллоуин", 0xFFFF9A3C), theme("Весенняя", 0xFFFFA8D4), theme("Неоновая", 0xFF4FE8FF),
             theme("Жидкий хром", 0xFFFFFFFF), theme("Багровый", 0xFFFF6B7C), theme("Фиалковый", 0xFFC4A0FF),
             theme("Океан", 0xFF7FDCFF), theme("Изумруд", 0xFF8CF5BC), theme("Закат", 0xFFFFC080),
@@ -82,6 +82,8 @@ public class PackScreen extends Screen {
     private long notifiedAt;
     private Config.Entry focus;
     private Config.Entry moving;
+    /** Pack whose cross was pressed once. */
+    private Config.Entry doomed;
     private Config.Entry dragEntry;
     private boolean dragging;
     private boolean picking;
@@ -418,14 +420,14 @@ public class PackScreen extends Screen {
                 centered(g, "+", x + w / 2f, y + h / 2f - 22, w, 3, 0xFFFFFFFF);
                 centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 17, w, 1, 0xFFFFFFFF);
             } else if (vanilla) {
-                if (category < icons.length) item(g, icons[category], x + w / 2f - 19, y + h / 2f - 24, 38);
+                if (category < icons.length) item(g, icons[category], x + w / 2f - 32, y + h / 2f - 42, 64);
                 text(g, Lang.t("Стандарт"), x + 9, y + h - 17, 1, 0xFFFFFFFF);
             } else if (e != null) {
-                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 20, y + h / 2 - 24, 40);
+                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 36, y + h / 2 - 46, 72);
                 text(g, "#" + (list.indexOf(e) + 1), x + 9, y + h - 17, 1, 0xFFFFFFFF);
                 text(g, config.favorites.contains(e.file) ? "★" : "☆", x + w - 16, y + 7, 1.2f, 0xFFFFFFFF);
                 if (hover) {
-                    text(g, "✕", x + 9, y + 9, 1.2f, 0xFFFF8080);
+                    text(g, e == doomed ? "✕?" : "✕", x + 9, y + 9, 1.2f, 0xFFFF8080);
                     text(g, "⇄", x + 27, y + 9, 1.2f, 0xFFFFFFFF);
                 }
             }
@@ -901,10 +903,12 @@ public class PackScreen extends Screen {
                 if (!config.favorites.remove(e.file)) config.favorites.add(e.file);
                 config.save();
             } else if (e != null && in(x, y, c[0], c[1], 22, 26)) {
-                config.packs.remove(e);
-                focus = null;
-                config.save();
-                status = "Убран из библиотеки. Файл сохранён";
+                if (e == doomed) {
+                    deletePack(e);
+                } else {
+                    doomed = e;
+                    say("Нажмите ✕ ещё раз: пак удалится с компьютера");
+                }
             } else if (e != null && page == CATALOG && in(x, y, c[0] + 22, c[1], 22, 26)) {
                 moving = e;
                 status = "Выберите категорию слева";
@@ -947,6 +951,21 @@ public class PackScreen extends Screen {
         }
         config.save();
         return true;
+    }
+
+    /** Removes the pack from the mod and its file from the resourcepacks folder. */
+    private void deletePack(Config.Entry e) {
+        doomed = null;
+        focus = null;
+        config.packs.remove(e);
+        config.favorites.remove(e.file);
+        config.pendingDelete.add(e.file);
+        // counted as ours, so applying switches it off and the file can be deleted
+        if (!config.applied.contains(e.id())) config.applied.add(e.id());
+        config.save();
+        Previews.forget(e.file);
+        applySelected();
+        say("Пак удалён");
     }
 
     /** Dropping a card on another puts it there; later in the list means higher priority. */
