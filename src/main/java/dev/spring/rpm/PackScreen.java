@@ -51,6 +51,13 @@ public class PackScreen extends Screen {
             theme("Океан", 0xFF7FDCFF), theme("Изумруд", 0xFF8CF5BC), theme("Закат", 0xFFFFC080),
             theme("Золото", 0xFFFFD970), theme("Сакура", 0xFFFFC8E0)};
     static final int[] PANEL_BOTTOM = new int[THEMES.length];
+    private static final int[] LOGO = {0xFF9FB4FF, 0xFF6FC8FF, 0xFF8CE63C, 0xFF9A9AAA, 0xFFFF9A1A, 0xFFFF7A00,
+            0xFFFF6FB4, 0xFF00E5FF, 0xFF8FA0C0, 0xFFFF4A5E, 0xFFB27CFF, 0xFF3FC8FF, 0xFF3FE89A, 0xFFFF9A4A,
+            0xFFFFC83A, 0xFFFF8FC0};
+    // how far each row of a corner is pulled in: the window, the boxes and the buttons
+    private static final int[] WINDOW_CORNER = {22, 18, 15, 12, 10, 8, 7, 5, 4, 3, 3, 2, 2, 1, 1, 1, 1, 1};
+    private static final int[] BOX_CORNER = {13, 10, 8, 6, 5, 4, 3, 2, 1, 1, 1};
+    private static final int[] PILL_CORNER = {12, 9, 7, 5, 4, 3, 2, 1, 1, 1, 1};
 
     private static final int CATALOG = 0;
     private static final int FAVORITES = 1;
@@ -191,12 +198,12 @@ public class PackScreen extends Screen {
         scroll = 0;
     }
 
-    /* ---------- cards: three in a row, two rows ---------- */
+    /* ---------- cards: four in a row, three rows ---------- */
 
     private int cardTop() { return tabs().length == 0 ? 102 : 124; }
-    private int cardHeight() { return tabs().length == 0 ? 186 : 175; }
+    private int cardHeight() { return tabs().length == 0 ? 122 : 114; }
     int[] card(int slot) {
-        return new int[] {236 + slot % 3 * 143, cardTop() + slot / 3 * (cardHeight() + 10), 132, cardHeight()};
+        return new int[] {236 + slot % 4 * 106, cardTop() + slot / 4 * (cardHeight() + 8), 100, cardHeight()};
     }
 
     private int cardCount() {
@@ -235,7 +242,7 @@ public class PackScreen extends Screen {
 
     /** A thin rounded border with a glass fill. */
     void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
-        Ui.corner = new int[] {7, 5, 3, 2, 1, 1, 1};
+        Ui.corner = BOX_CORNER;
         Ui.round(g, x, y, x + w, y + h, border);
         Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0C0C11 & 0x00FFFFFF | 0xB0000000);
         Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, fill);
@@ -250,7 +257,7 @@ public class PackScreen extends Screen {
     void pill(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean chosen) {
         boolean hover = over(x, y, w, h);
         if (chosen) Ui.glow(g, x, y, x + w, y + h, look().accent() & 0xFFFFFF);
-        Ui.corner = new int[] {7, 5, 3, 2, 1, 1, 1};
+        Ui.corner = PILL_CORNER;
         Ui.round(g, x, y, x + w, y + h, chosen ? look().accent() : hover ? 0x50FFFFFF : 0x22FFFFFF);
         centered(g, label, x + w / 2f, y + (h - 8) / 2f + 0.5f, w - 6, 1, chosen ? ink(look().accent()) : 0xFFFFFFFF);
     }
@@ -274,7 +281,7 @@ public class PackScreen extends Screen {
 
     /** The theme picture fills the window itself, row by row where the corners are round. */
     private void window(GuiGraphicsExtractor g) {
-        int[] corner = {14, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1};
+        int[] corner = WINDOW_CORNER;
         Ui.corner = corner;
         Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
         Identifier id = picture("full", themeIndex());
@@ -343,7 +350,10 @@ public class PackScreen extends Screen {
     }
 
     private void header(GuiGraphicsExtractor g) {
-        text(g, "Aurora Pack", 76, 57, 2.4f, 0xFFFFFFFF);
+        text(g, "Aurora", 76, 57, 2.4f, 0xFFFFFFFF);
+        // a colour picked in the settings wins over the theme's own
+        int accent = Palette.picked() ? look().accent() : LOGO[themeIndex()];
+        text(g, "Pack", 76 + font.width("Aurora ") * 2.4f, 57, 2.4f, accent);
         String[] nav = {"Избранные", "Студия", "Каталог", "Конфиги"};
         int[] x = {375, 496, 608, 725};
         for (int i = 0; i < 4; i++) {
@@ -359,6 +369,7 @@ public class PackScreen extends Screen {
         for (int row = 0; row < ROWS && sideScroll + row < sideCount(); row++) {
             int i = sideScroll + row, y = 107 + row * 19;
             boolean chosen = i == (cross ? crosshairRow() : category);
+            Ui.corner = PILL_CORNER;
             if (chosen) {
                 Ui.glow(g, 79, y, 214, y + 18, look().accent() & 0xFFFFFF);
                 Ui.round(g, 79, y, 214, y + 18, look().accent());
@@ -390,9 +401,9 @@ public class PackScreen extends Screen {
     private void cards(GuiGraphicsExtractor g) {
         List<Config.Entry> list = shown();
         int total = cardCount();
-        scroll = Math.clamp(scroll, 0, Math.max(0, (total + 2) / 3 - 2));
-        for (int slot = 0; slot < 6 && scroll * 3 + slot < total; slot++) {
-            int index = scroll * 3 + slot;
+        scroll = Math.clamp(scroll, 0, Math.max(0, (total + 3) / 4 - 3));
+        for (int slot = 0; slot < 12 && scroll * 4 + slot < total; slot++) {
+            int index = scroll * 4 + slot;
             int[] c = card(slot);
             int x = c[0], y = c[1], w = c[2], h = c[3];
             boolean hover = over(x, y, w, h) && dragEntry == null;
@@ -404,22 +415,22 @@ public class PackScreen extends Screen {
             if (on) Ui.glow(g, x, y, x + w, y + h, look().accent() & 0xFFFFFF);
             box(g, x, y, w, h, hover ? 0x1CFFFFFF : 0x0AFFFFFF, on ? look().accent() : hover ? 0x80FFFFFF : 0x30FFFFFF);
             if (add) {
-                centered(g, "+", x + w / 2f, y + h / 2f - 26, w, 4, 0xFFFFFFFF);
-                centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 20, w, 1, 0xFFFFFFFF);
+                centered(g, "+", x + w / 2f, y + h / 2f - 22, w, 3, 0xFFFFFFFF);
+                centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 17, w, 1, 0xFFFFFFFF);
             } else if (vanilla) {
-                if (category < icons.length) item(g, icons[category], x + w / 2f - 26, y + h / 2f - 34, 52);
-                text(g, Lang.t("Стандарт"), x + 11, y + h - 20, 1.2f, 0xFFFFFFFF);
+                if (category < icons.length) item(g, icons[category], x + w / 2f - 19, y + h / 2f - 24, 38);
+                text(g, Lang.t("Стандарт"), x + 9, y + h - 17, 1, 0xFFFFFFFF);
             } else if (e != null) {
-                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 28, y + h / 2 - 36, 56);
-                text(g, "#" + (list.indexOf(e) + 1), x + 11, y + h - 20, 1.2f, 0xFFFFFFFF);
-                text(g, config.favorites.contains(e.file) ? "★" : "☆", x + w - 18, y + 8, 1.4f, 0xFFFFFFFF);
+                if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 20, y + h / 2 - 24, 40);
+                text(g, "#" + (list.indexOf(e) + 1), x + 9, y + h - 17, 1, 0xFFFFFFFF);
+                text(g, config.favorites.contains(e.file) ? "★" : "☆", x + w - 16, y + 7, 1.2f, 0xFFFFFFFF);
                 if (hover) {
                     text(g, "✕", x + 9, y + 9, 1.2f, 0xFFFF8080);
                     text(g, "⇄", x + 27, y + 9, 1.2f, 0xFFFFFFFF);
                 }
             }
         }
-        if (dragging && dragEntry != null) picture(g, dragEntry, (int) mx - 24, (int) my - 24, 48);
+        if (dragging && dragEntry != null) picture(g, dragEntry, (int) mx - 18, (int) my - 18, 36);
         if (total == 0) text(g, Lang.t("Здесь пока пусто"), 242, cardTop() + 20, 1.2f, 0xFFFFFFFF);
     }
 
@@ -874,10 +885,10 @@ public class PackScreen extends Screen {
     private void clickCards(double x, double y) {
         List<Config.Entry> list = shown();
         int total = cardCount();
-        for (int slot = 0; slot < 6 && scroll * 3 + slot < total; slot++) {
+        for (int slot = 0; slot < 12 && scroll * 4 + slot < total; slot++) {
             int[] c = card(slot);
             if (!in(x, y, c[0], c[1], c[2], c[3])) continue;
-            int index = scroll * 3 + slot;
+            int index = scroll * 4 + slot;
             Config.Entry e = entryAt(list, index);
             if (page == CATALOG && index == total - 1) {
                 scan();
@@ -941,9 +952,9 @@ public class PackScreen extends Screen {
     /** Dropping a card on another puts it there; later in the list means higher priority. */
     private void reorder(Config.Entry e, double x, double y) {
         List<Config.Entry> list = shown();
-        for (int slot = 0; slot < 6; slot++) {
+        for (int slot = 0; slot < 12; slot++) {
             int[] c = card(slot);
-            Config.Entry target = entryAt(list, scroll * 3 + slot);
+            Config.Entry target = entryAt(list, scroll * 4 + slot);
             if (target != null && target != e && in(x, y, c[0], c[1], c[2], c[3])) {
                 int to = config.packs.indexOf(target);
                 config.packs.remove(e);

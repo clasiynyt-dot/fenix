@@ -70,9 +70,9 @@ final class CrosshairPane {
     void draw(GuiGraphicsExtractor g) {
         List<String> list = shown();
         int total = list.size() + 2;
-        screen.scroll = Math.clamp(screen.scroll, 0, Math.max(0, (total + 2) / 3 - 2));
-        for (int slot = 0; slot < 6 && screen.scroll * 3 + slot < total; slot++) {
-            int index = screen.scroll * 3 + slot;
+        screen.scroll = Math.clamp(screen.scroll, 0, Math.max(0, (total + 3) / 4 - 3));
+        for (int slot = 0; slot < 12 && screen.scroll * 4 + slot < total; slot++) {
+            int index = screen.scroll * 4 + slot;
             int[] c = screen.card(slot);
             int x = c[0], y = c[1], w = c[2], h = c[3];
             boolean add = index == total - 1;
@@ -81,17 +81,17 @@ final class CrosshairPane {
             screen.box(g, x, y, w, h, 0x0AFFFFFF,
                     applied ? 0xFF55FF88 : !add && name.equals(selected) ? 0xFFFFFFFF : 0x30FFFFFF);
             if (add) {
-                screen.centered(g, "+", x + w / 2f, y + h / 2f - 26, w, 4, 0xFFFFFFFF);
-                screen.centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 20, w, 1, 0xFFFFFFFF);
+                screen.centered(g, "+", x + w / 2f, y + h / 2f - 22, w, 3, 0xFFFFFFFF);
+                screen.centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 17, w, 1, 0xFFFFFFFF);
                 continue;
             }
             if (name.isEmpty()) vanilla(g, x + w / 2, y + h / 2 - 8);
-            else Crosshairs.draw(g, name, x + w / 2, y + h / 2 - 8, 56);
+            else Crosshairs.draw(g, name, x + w / 2, y + h / 2 - 8, 34);
             screen.centered(g, name.isEmpty() ? Lang.t("Стандарт")
                     : Crosshairs.BUILT_IN.contains(name) ? Lang.t(title(name)) : "#" + index,
-                    x + w / 2f, y + h - 20, w - 10, 1.2f, 0xFFFFFFFF);
+                    x + w / 2f, y + h - 17, w - 10, 1, 0xFFFFFFFF);
             if (name.isEmpty()) continue;
-            screen.text(g, config.crossFavorites.contains(name) ? "★" : "☆", x + w - 18, y + 8, 1.4f, 0xFFFFD45A);
+            screen.text(g, config.crossFavorites.contains(name) ? "★" : "☆", x + w - 16, y + 7, 1.2f, 0xFFFFD45A);
             if (!Crosshairs.BUILT_IN.contains(name)) {
                 screen.text(g, confirm.equals(name) ? "✕?" : "✕", x + 9, y + 9, 1.2f, 0xFFFF8080);
             }
@@ -122,10 +122,10 @@ final class CrosshairPane {
     void click(double x, double y, boolean doubleClick) {
         List<String> list = shown();
         int total = list.size() + 2;
-        for (int slot = 0; slot < 6 && screen.scroll * 3 + slot < total; slot++) {
+        for (int slot = 0; slot < 12 && screen.scroll * 4 + slot < total; slot++) {
             int[] c = screen.card(slot);
             if (!PackScreen.in(x, y, c[0], c[1], c[2], c[3])) continue;
-            int index = screen.scroll * 3 + slot;
+            int index = screen.scroll * 4 + slot;
             if (index == total - 1) {
                 all = Crosshairs.list();
                 screen.status = "PNG: перетащите в окно или положите в config/rpm/crosshairs";
