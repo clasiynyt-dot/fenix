@@ -127,8 +127,7 @@ final class CrosshairPane {
             if (!PackScreen.in(x, y, c[0], c[1], c[2], c[3])) continue;
             int index = screen.scroll * 4 + slot;
             if (index == total - 1) {
-                all = Crosshairs.list();
-                screen.status = "PNG: перетащите в окно или положите в config/rpm/crosshairs";
+                choose();
                 return;
             }
             String name = index == 0 ? "" : list.get(index - 1);
@@ -165,6 +164,40 @@ final class CrosshairPane {
             return;
         }
         config.save();
+    }
+
+    private boolean choosing;
+
+    /** Shows the Windows "open file" window; where that is impossible, opens the folder. */
+    private void choose() {
+        if (choosing) return;
+        choosing = true;
+        screen.status = "Выберите PNG в открывшемся окне";
+        String script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;Add-Type -AssemblyName System.Windows.Forms;"
+                + "$d=New-Object Windows.Forms.OpenFileDialog;$d.Filter='PNG|*.png';$d.Multiselect=$true;"
+                + "$o=New-Object Windows.Forms.Form;$o.TopMost=$true;"
+                + "if($d.ShowDialog($o) -eq 'OK'){$d.FileNames}";
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                Process process = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", script)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                String out = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                if (process.waitFor() != 0) return null;
+                return out.lines().map(String::trim).filter(line -> !line.isEmpty()).map(Path::of).toList();
+            } catch (IOException | InterruptedException | RuntimeException e) {
+                return null;
+            }
+        }).thenAcceptAsync(chosen -> {
+            choosing = false;
+            if (chosen == null) {
+                FriendScreen.open(Crosshairs.dir(), false);
+                screen.status = "Положите PNG в открывшуюся папку и откройте прицелы снова";
+            } else if (!chosen.isEmpty()) {
+                addFiles(chosen);
+            } else {
+                screen.status = "";
+            }
+        }, Minecraft.getInstance());
     }
 
     void apply() {

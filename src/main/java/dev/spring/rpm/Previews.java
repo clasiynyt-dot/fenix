@@ -42,13 +42,15 @@ final class Previews {
             case 1 -> new String[] {"item/netherite_chestplate", "item/diamond_chestplate", "item/netherite_helmet"};
             case 2 -> new String[] {"item/netherite_sword", "item/diamond_sword", "item/iron_sword"};
             case 3 -> new String[] {"item/mace"};
-            case 4 -> new String[] {"item/golden_apple", "item/ender_pearl", "item/golden_carrot",
-                    "item/chorus_fruit", "item/trident", "item/experience_bottle"};
+            case 4 -> new String[] {"item/golden_apple", "item/enchanted_golden_apple", "item/ender_pearl",
+                    "item/golden_carrot", "item/chorus_fruit", "item/netherite_scrap", "item/trident",
+                    "item/experience_bottle"};
             case 6 -> new String[] {"misc/enchanted_glint_item"};
             case 7 -> new String[] {"block/fire_0", "block/fire_1"};
             case 8 -> new String[] {"gui/container/inventory"};
             case 9 -> new String[] {"item/golden_apple", "item/apple"};
             case 13 -> new String[] {"block/grass_block_side"};
+            case 14 -> new String[0];
             default -> new String[] {"item/netherite_sword", "item/diamond_sword", "item/mace",
                     "item/totem_of_undying"};
         };
@@ -73,28 +75,65 @@ final class Previews {
     private static Raw read(Path path, String[] textures) {
         try {
             if (Files.isDirectory(path)) {
-                Path icon = path.resolve("pack.png");
-                for (String texture : textures) {
-                    Path candidate = path.resolve("assets/minecraft/textures/" + texture + ".png");
-                    if (Files.exists(candidate)) {
-                        icon = candidate;
-                        break;
+                PackModel.Files files = name -> {
+                    try {
+                        Path file = path.resolve(name).normalize();
+                        return file.startsWith(path) && Files.exists(file) ? Files.readAllBytes(file) : null;
+                    } catch (IOException e) {
+                        return null;
                     }
-                }
-                return new Raw(Files.exists(icon) ? Files.readAllBytes(icon) : null,
-                        describe(Files.readAllBytes(path.resolve("pack.mcmeta"))));
+                };
+                return new Raw(find(files, textures), describe(files.get("pack.mcmeta")));
             }
             try (ZipFile zip = new ZipFile(path.toFile())) {
-                byte[] icon = null;
-                for (int i = 0; i < textures.length && icon == null; i++) {
-                    icon = entry(zip, "assets/minecraft/textures/" + textures[i] + ".png");
-                }
-                if (icon == null) icon = entry(zip, "pack.png");
-                return new Raw(icon, describe(entry(zip, "pack.mcmeta")));
+                PackModel.Files files = name -> {
+                    try {
+                        return entry(zip, name);
+                    } catch (IOException e) {
+                        return null;
+                    }
+                };
+                byte[] icon = find(files, textures);
+                if (icon == null) icon = sky(zip);
+                return new Raw(icon, describe(files.get("pack.mcmeta")));
             }
         } catch (IOException e) {
             return new Raw(null, "");
         }
+    }
+
+    private static byte[] find(PackModel.Files files, String[] textures) {
+        for (String texture : textures) {
+            byte[] found = texture.startsWith("item/") ? PackModel.picture(files, texture.substring(5))
+                    : files.get("assets/minecraft/textures/" + texture + ".png");
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Sky packs keep their pictures in the OptiFine folders. */
+    private static byte[] sky(ZipFile zip) throws IOException {
+        for (ZipEntry entry : java.util.Collections.list(zip.entries())) {
+            String name = entry.getName();
+            if (name.endsWith(".png") && name.contains("/sky/")) return entry(zip, name);
+        }
+        return null;
+    }
+
+    /** The game's own item picture, read from the game itself so an active pack cannot change it. */
+    static Preview vanilla(String item) {
+        String key = "vanilla:" + item;
+        Preview cached = BY_CATEGORY[16].get(key);
+        if (cached != null) return cached;
+        byte[] bytes = null;
+        try (InputStream in = Minecraft.class.getResourceAsStream("/assets/minecraft/textures/item/" + item + ".png")) {
+            if (in != null) bytes = in.readAllBytes();
+        } catch (IOException e) {
+            bytes = null;
+        }
+        Preview result = upload(new Raw(bytes, ""));
+        BY_CATEGORY[16].put(key, result);
+        return result;
     }
 
     private static byte[] entry(ZipFile zip, String name) throws IOException {

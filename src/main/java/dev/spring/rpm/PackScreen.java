@@ -420,7 +420,7 @@ public class PackScreen extends Screen {
                 centered(g, "+", x + w / 2f, y + h / 2f - 22, w, 3, 0xFFFFFFFF);
                 centered(g, Lang.t("+ Свой"), x + w / 2f, y + h - 17, w, 1, 0xFFFFFFFF);
             } else if (vanilla) {
-                if (category < icons.length) item(g, icons[category], x + w / 2f - 32, y + h / 2f - 42, 64);
+                vanillaPicture(g, x + w / 2 - 36, y + h / 2 - 46);
                 text(g, Lang.t("Стандарт"), x + 9, y + h - 17, 1, 0xFFFFFFFF);
             } else if (e != null) {
                 if (!(dragging && e == dragEntry)) picture(g, e, x + w / 2 - 36, y + h / 2 - 46, 72);
@@ -436,9 +436,34 @@ public class PackScreen extends Screen {
         if (total == 0) text(g, Lang.t("Здесь пока пусто"), 242, cardTop() + 20, 1.2f, 0xFFFFFFFF);
     }
 
+    /** The plain item of the open category or tab. */
+    private void vanillaPicture(GuiGraphicsExtractor g, int x, int y) {
+        String item = switch (category) {
+            case 0 -> "totem_of_undying";
+            case 1 -> "netherite_chestplate";
+            case 2 -> "netherite_sword";
+            case 3 -> "mace";
+            case 4 -> switch (Math.max(0, java.util.Arrays.asList(ITEM_TABS).indexOf(tab))) {
+                case 2 -> "golden_carrot";
+                case 3 -> "chorus_fruit";
+                case 4 -> "netherite_scrap";
+                case 5 -> "trident";
+                case 6 -> "ender_pearl";
+                case 7 -> "experience_bottle";
+                default -> "golden_apple";
+            };
+            case 9 -> "golden_apple";
+            default -> null;
+        };
+        Previews.Preview p = item == null ? null : Previews.vanilla(item);
+        if (p != null && p.icon() != null) icon(g, p, x, y, 72);
+        else if (category < icons.length) item(g, icons[category], x + 4, y + 4, 64);
+    }
+
     private void picture(GuiGraphicsExtractor g, Config.Entry e, int x, int y, int size) {
         Previews.Preview p = Previews.get(e.file, e.category);
         if (p.icon() != null) icon(g, p, x, y, size);
+        else if (e.category < icons.length) item(g, icons[e.category], x + size / 8f, y + size / 8f, size * 0.75f);
         else centered(g, "?", x + size / 2f, y + size / 3f, size, 3, 0xFFFFFFFF);
     }
 
