@@ -41,17 +41,53 @@ final class InstantSword {
     private static TextureAtlasSprite painted;
 
     /** True if everything the pack changes is an item picture. */
-    static boolean supports(String pack, boolean force) {
-        Map<String, byte[]> found = read(pack, force);
-        if (!force) return !found.isEmpty() && exact(found);
-        // with other files skipped, at least one of the game's own items has to change
+    /** With fast on, any flat pack qualifies; otherwise only one that would look exactly the same. */
+    static boolean supports(String pack, boolean fast) {
+        if (!fast) {
+            Map<String, byte[]> found = read(pack, false);
+            return !found.isEmpty() && exact(found);
+        }
+        if (hasShapes(pack)) return false;
+        Map<String, byte[]> found = read(pack, true);
         try {
-            return found.keySet().stream().anyMatch(key -> {
-                Identifier id = Identifier.withDefaultNamespace(key);
-                return key.startsWith("item/") && atlas(AtlasIds.ITEMS).getSprite(id).contents().name().equals(id);
-            });
-        } catch (RuntimeException e) {
+            boolean any = false;
+            for (var picture : found.entrySet()) {
+                if (!picture.getKey().startsWith("item/")) continue;
+                Identifier id = Identifier.withDefaultNamespace(picture.getKey());
+                TextureAtlasSprite sprite = atlas(AtlasIds.ITEMS).getSprite(id);
+                if (!sprite.contents().name().equals(id)) continue;
+                // a sharper picture than the game's slot would lose detail, so it loads normally
+                try (NativeImage image = NativeImage.read(new ByteArrayInputStream(picture.getValue()))) {
+                    if (image.getWidth() > sprite.contents().width()) return false;
+                }
+                any = true;
+            }
+            return any;
+        } catch (IOException | RuntimeException e) {
             return false;
+        }
+    }
+
+    /** 3D models, fonts, sounds and skies cannot be painted in place. */
+    private static boolean shape(String file) {
+        return file.startsWith("assets/") && (file.contains("/models/") || file.contains("/items/")
+                || file.contains("/font") || file.contains("/sounds") || file.contains("/sky/"));
+    }
+
+    private static boolean hasShapes(String pack) {
+        Path path = Minecraft.getInstance().getResourcePackDirectory().resolve(pack);
+        try {
+            if (Files.isDirectory(path)) {
+                try (var walk = Files.walk(path)) {
+                    return walk.filter(Files::isRegularFile)
+                            .anyMatch(f -> shape(path.relativize(f).toString().replace('\\', '/')));
+                }
+            }
+            try (ZipFile zip = new ZipFile(path.toFile())) {
+                return zip.stream().anyMatch(e -> !e.isDirectory() && shape(e.getName()));
+            }
+        } catch (IOException | RuntimeException e) {
+            return true;
         }
     }
 

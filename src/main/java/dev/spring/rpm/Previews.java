@@ -83,7 +83,9 @@ final class Previews {
                         return null;
                     }
                 };
-                return new Raw(find(files, textures), describe(files.get("pack.mcmeta")));
+                byte[] icon = find(files, textures);
+                if (icon == null) icon = files.get("pack.png");
+                return new Raw(icon, describe(files.get("pack.mcmeta")));
             }
             try (ZipFile zip = new ZipFile(path.toFile())) {
                 PackModel.Files files = name -> {
@@ -95,6 +97,7 @@ final class Previews {
                 };
                 byte[] icon = find(files, textures);
                 if (icon == null) icon = sky(zip);
+                if (icon == null) icon = files.get("pack.png");
                 return new Raw(icon, describe(files.get("pack.mcmeta")));
             }
         } catch (IOException e) {

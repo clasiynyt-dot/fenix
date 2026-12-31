@@ -55,9 +55,9 @@ public class PackScreen extends Screen {
             0xFFFF6FB4, 0xFF00E5FF, 0xFF8FA0C0, 0xFFFF4A5E, 0xFFB27CFF, 0xFF3FC8FF, 0xFF3FE89A, 0xFFFF9A4A,
             0xFFFFC83A, 0xFFFF8FC0};
     // how far each row of a corner is pulled in: the window, the boxes and the buttons
-    private static final int[] WINDOW_CORNER = {22, 18, 15, 12, 10, 8, 7, 5, 4, 3, 3, 2, 2, 1, 1, 1, 1, 1};
-    private static final int[] BOX_CORNER = {13, 10, 8, 6, 5, 4, 3, 2, 1, 1, 1};
-    private static final int[] PILL_CORNER = {12, 9, 7, 5, 4, 3, 2, 1, 1, 1, 1};
+    private static final int[] WINDOW_CORNER = {34, 29, 25, 22, 19, 17, 15, 13, 11, 10, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1, 1, 1};
+    private static final int[] BOX_CORNER = {19, 15, 12, 10, 8, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1};
+    private static final int[] PILL_CORNER = {16, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1};
 
     private static final int CATALOG = 0;
     private static final int FAVORITES = 1;
@@ -205,7 +205,9 @@ public class PackScreen extends Screen {
     private int cardTop() { return tabs().length == 0 ? 102 : 124; }
     private int cardHeight() { return tabs().length == 0 ? 122 : 114; }
     int[] card(int slot) {
-        return new int[] {236 + slot % 4 * 106, cardTop() + slot / 4 * (cardHeight() + 8), 100, cardHeight()};
+        // favourites have no category panel, so they start in the corner
+        int left = page == FAVORITES ? 71 : 236;
+        return new int[] {left + slot % 4 * 106, cardTop() + slot / 4 * (cardHeight() + 8), 100, cardHeight()};
     }
 
     private int cardCount() {
@@ -590,6 +592,8 @@ public class PackScreen extends Screen {
             pill(g, x, y, 170, 24, Lang.t(Palette.NAMES[i]), config.color == i);
             if (i > 0) Ui.round(g, x + 8, y + 6, x + 20, y + 18, Palette.ACCENT[i]);
         }
+        pill(g, 85, 418, 350, 24, Lang.t(config.fastSwap ? "Быстрая загрузка: ВКЛ" : "Быстрая загрузка: ВЫКЛ"),
+                config.fastSwap);
         pill(g, 85, 448, 170, 24, Lang.t("Файл для друга"), false);
         pill(g, 265, 448, 170, 24, Lang.t("Открыть папку"), false);
 
@@ -621,6 +625,10 @@ public class PackScreen extends Screen {
             config.language = x < 260 ? 0 : 1;
             Lang.english = config.language == 1;
             config.save();
+        } else if (in(x, y, 85, 418, 350, 24)) {
+            config.fastSwap = !config.fastSwap;
+            config.save();
+            say(config.fastSwap ? "Нажмите «Готово», чтобы применить" : "Паки будут грузиться полностью");
         } else if (in(x, y, 85, 448, 170, 24)) {
             minecraft.gui.setScreen(new FriendScreen(this));
         } else if (in(x, y, 265, 448, 170, 24)) {
@@ -1099,7 +1107,7 @@ public class PackScreen extends Screen {
         List<String> instant = new ArrayList<>();
         for (Config.Entry e : config.packs) {
             if (chosen.contains(e.id()) && InstantSword.supports(e.file,
-                    false)) {
+                    config.fastSwap)) {
                 chosen.remove(e.id());
                 instant.add(e.file);
             }
