@@ -47,8 +47,6 @@ final class Previews {
                     "item/experience_bottle"};
             case 6 -> new String[] {"block/fire_0", "block/fire_1"};
             case 7 -> new String[] {"gui/container/inventory"};
-            case 10 -> new String[] {"block/grass_block_side"};
-            case 11 -> new String[0];
             default -> new String[] {"item/netherite_sword", "item/diamond_sword", "item/mace",
                     "item/totem_of_undying"};
         };
@@ -107,7 +105,8 @@ final class Previews {
         for (String texture : textures) {
             byte[] found = texture.startsWith("item/") ? PackModel.picture(files, texture.substring(5))
                     : files.get("assets/minecraft/textures/" + texture + ".png");
-            if (found != null) return found;
+            // interface sheets draw the window in one corner of a large picture
+            if (found != null) return texture.startsWith("gui/") ? Trim.center(found) : found;
         }
         return null;
     }

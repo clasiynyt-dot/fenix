@@ -33,7 +33,7 @@ import java.util.zip.ZipFile;
  */
 public class PackScreen extends Screen {
     static final String[] CATEGORIES = {"Индикация", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
-            "Fire", "Инвентарь", "Fonts", "Glow", "World", "Sky"};
+            "Fire", "Инвентарь"};
     private static final String[] ITEM_TABS = {"Чарки", "Гэплы", "Морковь", "Хорус", "Трапки", "Трезубец",
             "Перлы", "Опыт"};
 
@@ -68,8 +68,7 @@ public class PackScreen extends Screen {
     private final Config config;
     private final ItemStack[] icons = Stream.of(Items.TOTEM_OF_UNDYING, Items.DIAMOND_CHESTPLATE,
             Items.DIAMOND_SWORD, Items.MACE, Items.STICK, Items.SHIELD, Items.FLINT_AND_STEEL,
-            Items.CHEST, Items.WRITABLE_BOOK, Items.GLOWSTONE_DUST,
-            Items.GRASS_BLOCK, Items.ENDER_PEARL).map(ItemStack::new).toArray(ItemStack[]::new);
+            Items.CHEST).map(ItemStack::new).toArray(ItemStack[]::new);
 
     private int page = CATALOG;
     private boolean cross;

@@ -90,13 +90,14 @@ public class Config {
             }
         }
         Config fresh = new Config();
-        fresh.layout = 2;
+        fresh.layout = 3;
         return fresh;
     }
 
     /** Packs from removed categories move to "Items", the others keep their category under its new number. */
     private void migrate() {
-        if (layout >= 2) return;
+        if (layout >= 3) return;
+        if (layout < 2) {
         // new numbers of the old categories once "Optimization" (15) is gone
         int[] moved = {0, 1, 2, 3, 4, 5, 4, 6, 7, 4, 8, 4, 9, 10, 11};
         for (Entry e : packs) {
@@ -111,7 +112,16 @@ public class Config {
                 e.category = moved[e.category];
             }
         }
-        layout = 2;
+        }
+        // Fonts, Glow, World and Sky (8 to 11) are gone: their packs leave the library, the files stay
+        for (Entry e : packs) {
+            if (e.category >= 8 && e.category <= 11) applied.remove(e.id());
+        }
+        packs.removeIf(e -> e.category >= 8 && e.category <= 11);
+        for (Entry e : packs) {
+            if (e.category >= 12) e.category -= 4;
+        }
+        layout = 3;
         save();
     }
 
