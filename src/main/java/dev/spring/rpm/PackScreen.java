@@ -33,7 +33,7 @@ import java.util.zip.ZipFile;
  */
 public class PackScreen extends Screen {
     static final String[] CATEGORIES = {"Индикация", "Броня", "Мечи", "Булавы", "Предметы", "Big Items",
-            "Блеск чар", "Fire", "Инвентарь", "Apple Skins", "Fonts", "Particles", "Glow", "World", "Sky"};
+            "Fire", "Инвентарь", "Fonts", "Glow", "World", "Sky"};
     private static final String[] ITEM_TABS = {"Чарки", "Гэплы", "Морковь", "Хорус", "Трапки", "Трезубец",
             "Перлы", "Опыт"};
 
@@ -67,8 +67,8 @@ public class PackScreen extends Screen {
 
     private final Config config;
     private final ItemStack[] icons = Stream.of(Items.TOTEM_OF_UNDYING, Items.DIAMOND_CHESTPLATE,
-            Items.DIAMOND_SWORD, Items.MACE, Items.STICK, Items.SHIELD, Items.ENCHANTED_BOOK, Items.FLINT_AND_STEEL,
-            Items.CHEST, Items.APPLE, Items.WRITABLE_BOOK, Items.FIREWORK_ROCKET, Items.GLOWSTONE_DUST,
+            Items.DIAMOND_SWORD, Items.MACE, Items.STICK, Items.SHIELD, Items.FLINT_AND_STEEL,
+            Items.CHEST, Items.WRITABLE_BOOK, Items.GLOWSTONE_DUST,
             Items.GRASS_BLOCK, Items.ENDER_PEARL).map(ItemStack::new).toArray(ItemStack[]::new);
 
     private int page = CATALOG;
@@ -106,8 +106,8 @@ public class PackScreen extends Screen {
     private float scale = 1;
     private float originX;
     private float originY;
-    private double mx;
-    private double my;
+    double mx;
+    double my;
     private double pressX;
     private double pressY;
 
@@ -284,7 +284,7 @@ public class PackScreen extends Screen {
     }
 
     /** The theme picture fills the window itself, row by row where the corners are round. */
-    private void window(GuiGraphicsExtractor g) {
+    void window(GuiGraphicsExtractor g) {
         int[] corner = WINDOW_CORNER;
         Ui.corner = corner;
         Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
@@ -454,7 +454,6 @@ public class PackScreen extends Screen {
                 case 7 -> "experience_bottle";
                 default -> "golden_apple";
             };
-            case 9 -> "golden_apple";
             default -> null;
         };
         Previews.Preview p = item == null ? null : Previews.vanilla(item);

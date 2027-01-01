@@ -45,12 +45,10 @@ final class Previews {
             case 4 -> new String[] {"item/golden_apple", "item/enchanted_golden_apple", "item/ender_pearl",
                     "item/golden_carrot", "item/chorus_fruit", "item/netherite_scrap", "item/trident",
                     "item/experience_bottle"};
-            case 6 -> new String[] {"misc/enchanted_glint_item"};
-            case 7 -> new String[] {"block/fire_0", "block/fire_1"};
-            case 8 -> new String[] {"gui/container/inventory"};
-            case 9 -> new String[] {"item/golden_apple", "item/apple"};
-            case 13 -> new String[] {"block/grass_block_side"};
-            case 14 -> new String[0];
+            case 6 -> new String[] {"block/fire_0", "block/fire_1"};
+            case 7 -> new String[] {"gui/container/inventory"};
+            case 10 -> new String[] {"block/grass_block_side"};
+            case 11 -> new String[0];
             default -> new String[] {"item/netherite_sword", "item/diamond_sword", "item/mace",
                     "item/totem_of_undying"};
         };

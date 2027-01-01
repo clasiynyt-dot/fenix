@@ -111,7 +111,10 @@ final class Presets {
             Config.Entry entry = config.packs.stream().filter(e -> e.file.equals(item.file)).findFirst().orElse(null);
             if (entry == null) {
                 int category = item.category;
-                if (category >= PackScreen.CATEGORIES.length) {
+                if (category >= PackScreen.CATEGORIES.length && item.categoryName.isEmpty()) {
+                    // saved before some categories were removed
+                    category = 4;
+                } else if (category >= PackScreen.CATEGORIES.length) {
                     if (!config.categories.contains(item.categoryName)) config.categories.add(item.categoryName);
                     category = PackScreen.CATEGORIES.length + config.categories.indexOf(item.categoryName);
                 }

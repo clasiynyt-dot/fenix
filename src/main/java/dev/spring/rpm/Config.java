@@ -90,22 +90,28 @@ public class Config {
             }
         }
         Config fresh = new Config();
-        fresh.layout = 1;
+        fresh.layout = 2;
         return fresh;
     }
 
-    /** Packs from the removed category move to "Items"; own categories shift down by one. */
+    /** Packs from removed categories move to "Items", the others keep their category under its new number. */
     private void migrate() {
-        if (layout >= 1) return;
+        if (layout >= 2) return;
+        // new numbers of the old categories once "Optimization" (15) is gone
+        int[] moved = {0, 1, 2, 3, 4, 5, 4, 6, 7, 4, 8, 4, 9, 10, 11};
         for (Entry e : packs) {
-            if (e.category == 15) {
-                e.category = 4;
-                e.sub = "";
-            } else if (e.category > 15) {
-                e.category--;
+            if (layout < 1) {
+                if (e.category == 15) e.category = 4;
+                else if (e.category > 15) e.category--;
+            }
+            if (e.category >= moved.length) {
+                e.category -= 3;
+            } else if (e.category >= 0) {
+                if (moved[e.category] == 4 && e.category != 4) e.sub = "";
+                e.category = moved[e.category];
             }
         }
-        layout = 1;
+        layout = 2;
         save();
     }
 
