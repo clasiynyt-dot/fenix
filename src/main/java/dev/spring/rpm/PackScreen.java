@@ -720,7 +720,7 @@ public class PackScreen extends Screen {
         found = result;
     }
 
-    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно", "Эффекты", "Стили"};
+    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно", "Эффекты", "Стили", "Размер"};
 
     private static final String[] SHAPES = {"Прямые", "Чуть-чуть", "Обычные", "Круглые"};
     private static final int[] SHAPE_VALUES = {0, 25, 60, 100};
@@ -739,9 +739,50 @@ public class PackScreen extends Screen {
             {0x0C0C11, 0x000000, 0x25143A, 0x0E2740, 0x123022, 0x3A1620},
             {0xFFFFFF, 0xE9DDFF, 0xCFF4FF, 0xD8FFE0, 0xFFF0C8, 0xFFD6E4}};
 
+    static final String BIG_PACK = "aurora_big_items";
+    private static final String[] BIG_IDS = {"golden_apple", "enchanted_golden_apple", "ender_pearl",
+            "experience_bottle", "chorus_fruit"};
+    private static final String[] BIG_NAMES = {"Золотое яблоко", "Чарка", "Перка", "Пузырёк опыта", "Плод хоруса"};
+    private static final int[] BIG_SCALE = {2, 2, 4, 2, 2};
+    private final ItemStack[] bigIcons = Stream.of(Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE,
+            Items.ENDER_PEARL, Items.EXPERIENCE_BOTTLE, Items.CHORUS_FRUIT).map(ItemStack::new).toArray(ItemStack[]::new);
+
+    /** Rewrites the small pack of item models that only changes the size on the ground, then applies it. */
+    private void setBig(int mask) {
+        Path pack = minecraft.getResourcePackDirectory().resolve(BIG_PACK);
+        try {
+            Path models = pack.resolve("assets/minecraft/models/item");
+            Files.createDirectories(models);
+            Files.writeString(pack.resolve("pack.mcmeta"),
+                    "{\"pack\":{\"min_format\":71,\"max_format\":2048,\"description\":\"AuroraPack big items\"}}");
+            for (int i = 0; i < BIG_IDS.length; i++) {
+                Path model = models.resolve(BIG_IDS[i] + ".json");
+                if ((mask & 1 << i) == 0) {
+                    Files.deleteIfExists(model);
+                    continue;
+                }
+                // the enchanted apple shares the picture of the plain one
+                String texture = BIG_IDS[i].replace("enchanted_", "");
+                float size = BIG_SCALE[i] * 0.5f;
+                Files.writeString(model, "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/"
+                        + texture + "\"},\"display\":{\"ground\":{\"translation\":[0," + BIG_SCALE[i] * 2
+                        + ",0],\"scale\":[" + size + "," + size + "," + size + "]}}}");
+            }
+        } catch (IOException e) {
+            say("Не удалось сохранить");
+            return;
+        }
+        config.big = mask;
+        config.save();
+        boolean already = config.applied.contains("file/" + BIG_PACK);
+        apply(config.packs.stream().filter(e -> e.selected).map(Config.Entry::id).toList());
+        // the pack list did not change, so ask for the new models ourselves
+        if (already && mask != 0) minecraft.reloadResourcePacks();
+    }
+
     private void settings(GuiGraphicsExtractor g) {
-        settingsTab = Math.clamp(settingsTab, 0, 4);
-        for (int i = 0; i < 5; i++) {
+        settingsTab = Math.clamp(settingsTab, 0, 5);
+        for (int i = 0; i < 6; i++) {
             pill(g, 71 + i * 114, 102, 110, 20, Lang.t(SETTING_TABS[i]), settingsTab == i);
         }
         if (settingsTab == 0) {
@@ -815,7 +856,7 @@ public class PackScreen extends Screen {
             for (int i = 0; i < 4; i++) {
                 pill(g, 85, 168 + i * 34, 350, 26, Lang.t(EFFECTS[i]) + ": " + Lang.t(on[i] ? "ВКЛ" : "ВЫКЛ"), on[i]);
             }
-        } else {
+        } else if (settingsTab == 4) {
             box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
             text(g, Lang.t("Готовые стили"), 85, 144, 1.3f, 0xFFFFFFFF);
             for (int i = 0; i < STYLES.length; i++) {
@@ -831,6 +872,16 @@ public class PackScreen extends Screen {
                 if (own != null) Ui.disc(g, x + 18, 308, 7, 0xFF000000 | own[1]);
                 pill(g, x, 332, 190, 24, Lang.t("Сохранить сюда"), false);
             }
+        } else {
+            box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Крупные предметы на земле и в полёте"), 85, 144, 1.3f, 0xFFFFFFFF);
+            for (int i = 0; i < BIG_IDS.length; i++) {
+                int y = 170 + i * 44;
+                boolean on = (config.big & 1 << i) != 0;
+                pill(g, 125, y, 310, 32, Lang.t(BIG_NAMES[i]) + "  ×" + BIG_SCALE[i] + ": " + Lang.t(on ? "ВКЛ" : "ВЫКЛ"), on);
+                item(g, bigIcons[i], 87, y + 2, 28);
+            }
+            pill(g, 125, 398, 310, 32, Lang.t(config.big == 31 ? "Выключить все" : "Включить все"), false);
         }
     }
 
@@ -867,7 +918,7 @@ public class PackScreen extends Screen {
     }
 
     private void clickSettings(double x, double y) {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             if (in(x, y, 71 + i * 114, 102, 110, 20)) {
                 settingsTab = i;
                 return;
@@ -961,7 +1012,7 @@ public class PackScreen extends Screen {
                 else config.sounds = !config.sounds;
                 config.save();
             }
-        } else {
+        } else if (settingsTab == 4) {
             for (int i = 0; i < STYLES.length; i++) {
                 if (in(x, y, 85 + i % 4 * 198, 166 + i / 4 * 44, 190, 36)) useStyle(STYLES[i]);
             }
@@ -977,8 +1028,14 @@ public class PackScreen extends Screen {
                     say("Стиль сохранён");
                 }
             }
+        } else {
+            for (int i = 0; i < BIG_IDS.length; i++) {
+                if (in(x, y, 125, 170 + i * 44, 310, 32)) setBig(config.big ^ 1 << i);
+            }
+            if (in(x, y, 125, 398, 310, 32)) setBig(config.big == 31 ? 0 : 31);
         }
     }
+
 
     /** A style is: colour mode, own colour, corners, opacity, dimming, theme. */
     private void useStyle(int[] style) {
@@ -1456,6 +1513,8 @@ public class PackScreen extends Screen {
         // packs that only redraw items are painted in place instead of being loaded
         List<String> chosen = new ArrayList<>(wanted);
         List<String> instant = new ArrayList<>();
+        // last, so its item models win over other packs
+        if (config.big != 0) chosen.add("file/" + BIG_PACK);
         for (Config.Entry e : config.packs) {
             if (chosen.contains(e.id()) && InstantSword.supports(e.file,
                     config.fastSwap)) {
@@ -1525,7 +1584,7 @@ public class PackScreen extends Screen {
         try (var files = Files.list(minecraft.getResourcePackDirectory())) {
             for (Path file : files.sorted().toList()) {
                 String name = file.getFileName().toString();
-                if (config.packs.stream().anyMatch(e -> e.file.equals(name))) continue;
+                if (name.equals(BIG_PACK) || config.packs.stream().anyMatch(e -> e.file.equals(name))) continue;
                 if (isPack(file)) {
                     Config.Entry entry = new Config.Entry(name, category);
                     entry.sub = tab;

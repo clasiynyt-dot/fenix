@@ -70,6 +70,8 @@ public class Config {
     public int textColor = 0xFFFFFF;
     public int textSize = 100;
     public boolean bold;
+    /** Which items are enlarged, one bit each. */
+    public int big;
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */
