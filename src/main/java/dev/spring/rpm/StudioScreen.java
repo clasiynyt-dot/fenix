@@ -32,6 +32,7 @@ public class StudioScreen extends Screen {
             new Target("Морковь", 4, new String[] {"golden_carrot"}),
             new Target("Нагрудник", 1, new String[] {"netherite_chestplate", "diamond_chestplate"})};
     private static final String[] TOOLS = {"Карандаш", "Ластик", "Заливка", "Пипетка"};
+    private static final String[] PARTS = {"Основа", "Детали", "Тени"};
     private static final int[] PALETTE = {0xFF000000, 0xFF3A3A3A, 0xFF7A7A7A, 0xFFFFFFFF, 0xFFE53935, 0xFFFF7A1A,
             0xFFFFD21A, 0xFF7ED321, 0xFF1DB04B, 0xFF1ACFC0, 0xFF2979FF, 0xFF3A2FD0, 0xFF8E3BFF, 0xFFE23BD0,
             0xFFFF8AB0, 0xFF8A5A2B};
@@ -146,7 +147,9 @@ public class StudioScreen extends Screen {
         g.pose().scale(scale, scale);
         parent.window(g);
         parent.text(g, Lang.t("✎ Студия"), 76, 57, 2.4f, 0xFFFFFFFF);
-        parent.text(g, Lang.t(status), 240, 66, 1, 0xB0FFFFFF);
+        parent.text(g, Lang.t(status), 240, 490, 1, 0xB0FFFFFF);
+        parent.text(g, Lang.t("Перекрасить:"), 300, 66, 1, 0xFFFFFFFF);
+        for (int i = 0; i < 3; i++) parent.pill(g, 456 + i * 108, 56, 100, 29, Lang.t(PARTS[i]), false);
         parent.pill(g, 782, 56, 100, 29, Lang.t("Назад"), false);
 
         // tools
@@ -217,6 +220,33 @@ public class StudioScreen extends Screen {
         if (!undo.isEmpty()) System.arraycopy(undo.pop(), 0, pixels, 0, 256);
     }
 
+    private static int light(int argb) {
+        return ((argb >> 16 & 0xFF) * 30 + (argb >> 8 & 0xFF) * 59 + (argb & 0xFF) * 11) / 100;
+    }
+
+    /** Gives one brightness band the chosen colour, keeping how light each pixel was. */
+    private void recolor(int part) {
+        int[] lights = Arrays.stream(pixels).filter(p -> p >>> 24 != 0).map(StudioScreen::light).sorted().toArray();
+        if (lights.length == 0) return;
+        int low = lights[lights.length / 3], high = lights[lights.length * 2 / 3];
+        remember();
+        int base = light(color);
+        for (int i = 0; i < 256; i++) {
+            if (pixels[i] >>> 24 == 0) continue;
+            int l = light(pixels[i]);
+            int band = l <= low ? 2 : l >= high ? 1 : 0;
+            if (band != part) continue;
+            int rgb = 0;
+            for (int shift = 16; shift >= 0; shift -= 8) {
+                int c = color >> shift & 0xFF;
+                // darker than the colour: scale it down, lighter: blend towards white
+                int mixed = l <= base ? c * l / Math.max(1, base) : c + (255 - c) * (l - base) / Math.max(1, 255 - base);
+                rgb |= Math.clamp(mixed, 0, 255) << shift;
+            }
+            pixels[i] = pixels[i] & 0xFF000000 | rgb;
+        }
+    }
+
     private void paint(double mx, double my, boolean erase) {
         if (!in(mx, my, canvasX(), canvasY(), cell() * 16, cell() * 16)) return;
         int x = (int) (mx - canvasX()) / cell(), y = (int) (my - canvasY()) / cell();
@@ -271,6 +301,12 @@ public class StudioScreen extends Screen {
             return true;
         }
         if (choose(x, y)) return true;
+        for (int i = 0; i < 3; i++) {
+            if (in(x, y, 456 + i * 108, 56, 100, 29)) {
+                recolor(i);
+                return true;
+            }
+        }
         for (int i = 0; i < 16; i++) {
             if (in(x, y, 680 + i % 8 * 25, 224 + i / 8 * 25, 22, 22)) {
                 pick(PALETTE[i]);
