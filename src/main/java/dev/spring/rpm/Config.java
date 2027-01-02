@@ -60,6 +60,8 @@ public class Config {
     public boolean spin = true;
     public boolean motion = true;
     public boolean sounds = true;
+    /** Three saved looks; null while a slot is empty. */
+    public int[][] styles = new int[3][];
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */

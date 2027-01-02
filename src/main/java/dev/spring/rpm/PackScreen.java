@@ -684,15 +684,22 @@ public class PackScreen extends Screen {
         found = result;
     }
 
-    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно", "Эффекты"};
+    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно", "Эффекты", "Стили"};
 
     private static final String[] SHAPES = {"Прямые", "Чуть-чуть", "Обычные", "Круглые"};
     private static final int[] SHAPE_VALUES = {0, 25, 60, 100};
     private static final String[] EFFECTS = {"Сияние за меню", "Крутящийся предмет", "Анимации", "Звуки меню"};
 
+    private static final String[] STYLE_NAMES = {"Сияние", "Полярная ночь", "Малина", "Мята", "Янтарь", "Графит",
+            "Лёд", "Пиксель"};
+    private static final int[][] STYLES = {
+            {-1, 0xB58CFF, 100, 100, 0, 0}, {-1, 0x5C7CFF, 60, 100, 30, 0}, {-1, 0xFF5C8A, 100, 90, 20, 0},
+            {-1, 0x3FE0B0, 60, 85, 10, 0}, {-1, 0xFFB02E, 25, 100, 20, 0}, {-1, 0xC9C9D4, 25, 100, 40, 0},
+            {-1, 0x8FD8FF, 100, 60, 0, 0}, {-1, 0xFFD84A, 0, 100, 20, 0}};
+
     private void settings(GuiGraphicsExtractor g) {
-        settingsTab = Math.clamp(settingsTab, 0, 3);
-        for (int i = 0; i < 4; i++) {
+        settingsTab = Math.clamp(settingsTab, 0, 4);
+        for (int i = 0; i < 5; i++) {
             pill(g, 71 + i * 114, 102, 110, 20, Lang.t(SETTING_TABS[i]), settingsTab == i);
         }
         if (settingsTab == 0) {
@@ -744,12 +751,28 @@ public class PackScreen extends Screen {
             for (int i = 0; i < 4; i++) {
                 pill(g, 85 + i * 114, 304, 108, 24, Lang.t(SHAPES[i]), config.corners == SHAPE_VALUES[i]);
             }
-        } else {
+        } else if (settingsTab == 3) {
             box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
             text(g, Lang.t("Эффекты"), 85, 144, 1.3f, 0xFFFFFFFF);
             boolean[] on = {config.aurora, config.spin, config.motion, config.sounds};
             for (int i = 0; i < 4; i++) {
                 pill(g, 85, 168 + i * 34, 350, 26, Lang.t(EFFECTS[i]) + ": " + Lang.t(on[i] ? "ВКЛ" : "ВЫКЛ"), on[i]);
+            }
+        } else {
+            box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Готовые стили"), 85, 144, 1.3f, 0xFFFFFFFF);
+            for (int i = 0; i < STYLES.length; i++) {
+                int x = 85 + i % 4 * 198, y = 166 + i / 4 * 44;
+                pill(g, x, y, 190, 36, Lang.t(STYLE_NAMES[i]), false);
+                Ui.disc(g, x + 18, y + 18, 7, 0xFF000000 | STYLES[i][1]);
+            }
+            text(g, Lang.t("Мои стили"), 85, 268, 1.3f, 0xFFFFFFFF);
+            for (int i = 0; i < 3; i++) {
+                int[] own = config.styles[i];
+                int x = 85 + i * 198;
+                pill(g, x, 290, 190, 36, Lang.t(own == null ? "Пусто" : "Включить") + " " + (i + 1), false);
+                if (own != null) Ui.disc(g, x + 18, 308, 7, 0xFF000000 | own[1]);
+                pill(g, x, 332, 190, 24, Lang.t("Сохранить сюда"), false);
             }
         }
     }
@@ -787,7 +810,7 @@ public class PackScreen extends Screen {
     }
 
     private void clickSettings(double x, double y) {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             if (in(x, y, 71 + i * 114, 102, 110, 20)) {
                 settingsTab = i;
                 return;
@@ -856,7 +879,7 @@ public class PackScreen extends Screen {
                 config.size = Math.clamp(config.size + (x < 300 ? -5 : 5), 70, 115);
                 config.save();
             }
-        } else {
+        } else if (settingsTab == 3) {
             for (int i = 0; i < 4; i++) {
                 if (!in(x, y, 85, 168 + i * 34, 350, 26)) continue;
                 if (i == 0) config.aurora = !config.aurora;
@@ -865,7 +888,36 @@ public class PackScreen extends Screen {
                 else config.sounds = !config.sounds;
                 config.save();
             }
+        } else {
+            for (int i = 0; i < STYLES.length; i++) {
+                if (in(x, y, 85 + i % 4 * 198, 166 + i / 4 * 44, 190, 36)) useStyle(STYLES[i]);
+            }
+            for (int i = 0; i < 3; i++) {
+                if (in(x, y, 85 + i * 198, 290, 190, 36) && config.styles[i] != null) {
+                    useStyle(config.styles[i]);
+                } else if (in(x, y, 85 + i * 198, 332, 190, 24)) {
+                    // own colour if one is set, otherwise the preset or theme colour in use
+                    int rgb = config.color < 0 ? config.custom : look().accent() & 0xFFFFFF;
+                    config.styles[i] = new int[] {config.color < 0 || config.color > 0 ? -1 : 0, rgb,
+                            config.corners, config.opacity, config.dim, config.theme};
+                    config.save();
+                    say("Стиль сохранён");
+                }
+            }
         }
+    }
+
+    /** A style is: colour mode, own colour, corners, opacity, dimming, theme. */
+    private void useStyle(int[] style) {
+        if (style.length < 6) return;
+        config.color = style[0];
+        config.custom = style[1];
+        config.corners = style[2];
+        config.opacity = style[3];
+        config.dim = style[4];
+        config.theme = style[5];
+        Palette.apply(config);
+        config.save();
     }
 
     private void nameDialog(GuiGraphicsExtractor g) {
