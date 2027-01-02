@@ -124,6 +124,29 @@ public class PackScreen extends Screen {
     public PackScreen(Config config) {
         super(Component.literal("Aurora Pack"));
         this.config = config;
+        // added once at the end of the list, so a deleted section stays deleted
+        if (!config.extraSections) {
+            for (String name : EXTRA) {
+                if (!config.categories.contains(name)) config.categories.add(name);
+            }
+            config.extraSections = true;
+            config.save();
+        }
+    }
+
+    private static final String[] EXTRA = {"Небо", "Вода", "Зелья", "ХотБар", "БоссБар", "Партиклы", "Звуки"};
+    private final ItemStack[] extraIcons = Stream.of(Items.FEATHER, Items.WATER_BUCKET, Items.POTION,
+            Items.ITEM_FRAME, Items.DRAGON_HEAD, Items.NETHER_STAR, Items.NOTE_BLOCK)
+            .map(ItemStack::new).toArray(ItemStack[]::new);
+
+    private ItemStack iconFor(int i) {
+        if (i < CATEGORIES.length) return icons[Math.min(i, icons.length - 1)];
+        int own = i - CATEGORIES.length;
+        if (own < config.categories.size()) {
+            int extra = java.util.Arrays.asList(EXTRA).indexOf(config.categories.get(own));
+            if (extra >= 0) return extraIcons[extra];
+        }
+        return icons[icons.length - 1];
     }
 
     @Override
@@ -438,7 +461,7 @@ public class PackScreen extends Screen {
             } else if (hover) {
                 Ui.round(g, x, 99, x + 32, 129, 0x30FFFFFF);
             }
-            if (i < crosshairRow()) item(g, icons[Math.min(i, icons.length - 1)], x + 6, 104, 20);
+            if (i < crosshairRow()) item(g, iconFor(i), x + 6, 104, 20);
             else centered(g, i == crosshairRow() ? "⌖" : "+", x + 16, 107, 30, 1.8f, 0xFFFFFFFF);
             if (hover) {
                 hint = sideLabel(i);
@@ -529,14 +552,13 @@ public class PackScreen extends Screen {
         };
         Previews.Preview p = item == null ? null : Previews.vanilla(item);
         if (p != null && p.icon() != null) icon(g, p, x, y, 72);
-        else if (category < icons.length) item(g, icons[category], x + 4, y + 4, 64);
+        else item(g, iconFor(category), x + 4, y + 4, 64);
     }
 
     private void picture(GuiGraphicsExtractor g, Config.Entry e, int x, int y, int size) {
         Previews.Preview p = Previews.get(e.file, e.category);
         if (p.icon() != null) icon(g, p, x, y, size);
-        else if (e.category < icons.length) item(g, icons[e.category], x + size / 8f, y + size / 8f, size * 0.75f);
-        else centered(g, "?", x + size / 2f, y + size / 3f, size, 3, 0xFFFFFFFF);
+        else item(g, iconFor(e.category), x + size / 8f, y + size / 8f, size * 0.75f);
     }
 
     private void right(GuiGraphicsExtractor g) {

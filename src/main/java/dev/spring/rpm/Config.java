@@ -62,6 +62,8 @@ public class Config {
     public boolean sounds = true;
     /** Three saved looks; null while a slot is empty. */
     public int[][] styles = new int[3][];
+    /** Set once the extra sections (sky, water and so on) have been added. */
+    public boolean extraSections;
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */
