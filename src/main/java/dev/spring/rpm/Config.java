@@ -68,6 +68,8 @@ public class Config {
     public int backColor;
     public int cardColor = 0x0C0C11;
     public int textColor = 0xFFFFFF;
+    public int textSize = 100;
+    public boolean bold;
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */

@@ -266,15 +266,25 @@ public class PackScreen extends Screen {
         // white text takes the chosen text colour
         if ((color & 0xFFFFFF) == 0xFFFFFF) color = color & 0xFF000000 | config.textColor;
         g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(size, size);
-        g.text(font, value, 0, 0, color, false);
+        // grow around the middle of the line, so labels stay level with their buttons
+        g.pose().translate(x, y - 4 * size * (textScale() - 1));
+        g.pose().scale(size * textScale(), size * textScale());
+        g.text(font, styled(value), 0, 0, color, false);
         g.pose().popMatrix();
     }
 
     void centered(GuiGraphicsExtractor g, String value, float cx, float y, int max, float size, int color) {
-        String cut = font.plainSubstrByWidth(value, (int) (max / size));
-        text(g, cut, cx - font.width(cut) * size / 2, y, size, color);
+        float real = size * textScale() * (config.bold ? 1.12f : 1);
+        String cut = font.plainSubstrByWidth(value, (int) (max / real));
+        text(g, cut, cx - font.width(styled(cut)) * size * textScale() / 2, y, size, color);
+    }
+
+    private float textScale() {
+        return Math.clamp(config.textSize, 85, 115) / 100f;
+    }
+
+    private Component styled(String value) {
+        return Component.literal(value).withStyle(style -> style.withBold(config.bold));
     }
 
     /** A thin rounded border with a glass fill. */
@@ -793,6 +803,11 @@ public class PackScreen extends Screen {
             for (int i = 0; i < 4; i++) {
                 pill(g, 85 + i * 114, 304, 108, 24, Lang.t(SHAPES[i]), config.corners == SHAPE_VALUES[i]);
             }
+            text(g, Lang.t("Размер текста"), 85, 354, 1, 0xFFFFFFFF);
+            pill(g, 235, 346, 40, 24, "−", false);
+            centered(g, config.textSize + "%", 335, 354, 80, 1, 0xFFFFFFFF);
+            pill(g, 395, 346, 40, 24, "+", false);
+            pill(g, 85, 382, 350, 24, Lang.t("Жирный текст") + ": " + Lang.t(config.bold ? "ВКЛ" : "ВЫКЛ"), config.bold);
         } else if (settingsTab == 3) {
             box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
             text(g, Lang.t("Эффекты"), 85, 144, 1.3f, 0xFFFFFFFF);
@@ -919,6 +934,13 @@ public class PackScreen extends Screen {
                     config.corners = SHAPE_VALUES[i];
                     config.save();
                 }
+            }
+            if (in(x, y, 235, 346, 40, 24) || in(x, y, 395, 346, 40, 24)) {
+                config.textSize = Math.clamp(config.textSize + (x < 300 ? -5 : 5), 85, 115);
+                config.save();
+            } else if (in(x, y, 85, 382, 350, 24)) {
+                config.bold = !config.bold;
+                config.save();
             }
             if (in(x, y, 229, 156, 162, 28)) {
                 slider = 0;
