@@ -357,8 +357,7 @@ public class PackScreen extends Screen {
             else cards(g);
             right(g);
             if (page == CATALOG) {
-                if (cross) sidebar(g);
-                else strip(g);
+                strip(g);
             }
         }
         footer(g);
@@ -394,7 +393,7 @@ public class PackScreen extends Screen {
         pill(g, 847, 56, 36, 29, "⚙", page == SETTINGS);
     }
 
-    /** Categories as a row of icons; the crosshair editor keeps the list on the left. */
+    /** Categories as a row of icons. */
     private void strip(GuiGraphicsExtractor g) {
         box(g, 71, 98, 818, 32, 0x0CFFFFFF, 0x30FFFFFF);
         sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - 24));
@@ -404,7 +403,7 @@ public class PackScreen extends Screen {
             int i = sideScroll + col, x = 74 + col * 34;
             boolean hover = over(x, 99, 32, 30);
             Ui.corner = PILL_CORNER;
-            if (i == category) {
+            if (i == (cross ? crosshairRow() : category)) {
                 Ui.glow(g, x, 99, x + 32, 129, look().accent() & 0xFFFFFF);
                 Ui.round(g, x, 99, x + 32, 129, look().accent());
             } else if (hover) {
@@ -426,37 +425,13 @@ public class PackScreen extends Screen {
         }
     }
 
-    private void sidebar(GuiGraphicsExtractor g) {
-        box(g, 71, 102, 151, 382, 0x0CFFFFFF, 0x30FFFFFF);
-        sideScroll = Math.clamp(sideScroll, 0, Math.max(0, sideCount() - ROWS));
-        for (int row = 0; row < ROWS && sideScroll + row < sideCount(); row++) {
-            int i = sideScroll + row, y = 107 + row * 19;
-            boolean chosen = i == (cross ? crosshairRow() : category);
-            Ui.corner = PILL_CORNER;
-            if (chosen) {
-                Ui.glow(g, 79, y, 214, y + 18, look().accent() & 0xFFFFFF);
-                Ui.round(g, 79, y, 214, y + 18, look().accent());
-            } else if (over(79, y, 135, 18)) {
-                Ui.round(g, 79, y, 214, y + 18, 0x20FFFFFF);
-            }
-            int color = chosen ? ink(look().accent()) : 0xFFFFFFFF;
-            text(g, font.plainSubstrByWidth(sideLabel(i), 100), 87, y + 5, 1, color);
-            if (i < crosshairRow()) {
-                boolean custom = i >= CATEGORIES.length;
-                String right = custom && over(79, y, 135, 18) ? "✕"
-                        : Long.toString(config.packs.stream().filter(e -> e.category == i).count());
-                text(g, right, 208 - font.width(right), y + 5, 1, chosen ? color : 0x99FFFFFF);
-            }
-        }
-    }
-
     private void tabRow(GuiGraphicsExtractor g) {
         String[] tabs = tabs();
-        int x = cross ? 236 : 304;
+        int x = 304;
         for (int i = 0; i < tabs.length; i++) {
             int w = font.width(Lang.t(tabs[i])) + 14;
             boolean chosen = tabs[i].equals(tab) || i == 0 && tab.isEmpty();
-            pill(g, x, cross ? 102 : 136, w, 17, Lang.t(tabs[i]), chosen);
+            pill(g, x, 136, w, 17, Lang.t(tabs[i]), chosen);
             x += w + 4;
         }
     }
@@ -529,8 +504,11 @@ public class PackScreen extends Screen {
 
     private void right(GuiGraphicsExtractor g) {
         if (cross) {
-            box(g, 668, 102, 221, 382, 0x0CFFFFFF, 0x30FFFFFF);
+            box(g, 71, 136, 221, 348, 0x0CFFFFFF, 0x30FFFFFF);
+            g.pose().pushMatrix();
+            g.pose().translate(-597, 34);
             pane.drawPreview(g);
+            g.pose().popMatrix();
         } else {
             box(g, 71, 136, 221, 348, 0x0CFFFFFF, 0x30FFFFFF);
             int accent = look().accent() & 0xFFFFFF;
@@ -550,7 +528,7 @@ public class PackScreen extends Screen {
                 centered(g, "#" + number + "  " + Lang.t(categoryName(focus.category)), 181, 422, 200, 1, 0xFFFFFFFF);
             }
         }
-        int dx = cross ? 0 : -597;
+        int dx = -597;
         pill(g, 685 + dx, 447, 86, 27, Lang.t("Цвет"), false);
         pill(g, 782 + dx, 447, 90, 27, Lang.t("Готово"), true);
     }
@@ -937,10 +915,10 @@ public class PackScreen extends Screen {
             clickConfigs(x, y);
             return true;
         }
-        if (in(cross ? x : x + 597, y, 685, 447, 86, 27)) {
+        if (in(x + 597, y, 685, 447, 86, 27)) {
             picking = true;
             pickTab = themeIndex() / 8;
-        } else if (in(cross ? x : x + 597, y, 782, 447, 90, 27)) {
+        } else if (in(x + 597, y, 782, 447, 90, 27)) {
             if (cross) pane.apply();
             else applySelected();
         } else if (page == CATALOG && clickSide(x, y) || clickTabs(x, y)) {
@@ -984,14 +962,8 @@ public class PackScreen extends Screen {
     }
 
     private int sideAt(double x, double y) {
-        if (!cross) {
-            for (int col = 0; col < 24 && sideScroll + col < sideCount(); col++) {
-                if (in(x, y, 74 + col * 34, 99, 32, 30)) return sideScroll + col;
-            }
-            return -1;
-        }
-        for (int row = 0; row < ROWS && sideScroll + row < sideCount(); row++) {
-            if (in(x, y, 79, 107 + row * 19, 135, 18)) return sideScroll + row;
+        for (int col = 0; col < 24 && sideScroll + col < sideCount(); col++) {
+            if (in(x, y, 74 + col * 34, 99, 32, 30)) return sideScroll + col;
         }
         return -1;
     }
@@ -1010,7 +982,7 @@ public class PackScreen extends Screen {
             tab = "";
             scroll = 0;
             pane.open();
-        } else if (i >= CATEGORIES.length && (cross ? x >= 190 : y < 111 && (x - 74) % 34 > 20)) {
+        } else if (i >= CATEGORIES.length && y < 111 && (x - 74) % 34 > 20) {
             moving = null;
             deleteCategory(i);
         } else {
@@ -1031,10 +1003,10 @@ public class PackScreen extends Screen {
 
     private boolean clickTabs(double x, double y) {
         String[] tabs = tabs();
-        int tx = cross ? 236 : 304;
+        int tx = 304;
         for (int i = 0; i < tabs.length; i++) {
             int w = font.width(Lang.t(tabs[i])) + 14;
-            if (in(x, y, tx, cross ? 102 : 136, w, 17)) {
+            if (in(x, y, tx, 136, w, 17)) {
                 String name = i == 0 && cross ? "" : tabs[i];
                 if (moving != null) {
                     moving.category = category;
@@ -1163,7 +1135,7 @@ public class PackScreen extends Screen {
     public boolean mouseScrolled(double sx, double sy, double dx, double dy) {
         double x = (sx - originX) / scale;
         int step = (int) Math.signum(dy);
-        if (page == CATALOG && (cross ? x < 228 : (sy - originY) / scale < 132)) sideScroll -= step;
+        if (page == CATALOG && (sy - originY) / scale < 132) sideScroll -= step;
         else scroll = Math.max(0, scroll - step);
         return true;
     }

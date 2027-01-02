@@ -70,9 +70,9 @@ final class CrosshairPane {
     void draw(GuiGraphicsExtractor g) {
         List<String> list = shown();
         int total = list.size() + 2;
-        screen.scroll = Math.clamp(screen.scroll, 0, Math.max(0, (total + 3) / 4 - 3));
-        for (int slot = 0; slot < 12 && screen.scroll * 4 + slot < total; slot++) {
-            int index = screen.scroll * 4 + slot;
+        screen.scroll = Math.clamp(screen.scroll, 0, Math.max(0, (total + 4) / 5 - 3));
+        for (int slot = 0; slot < 15 && screen.scroll * 5 + slot < total; slot++) {
+            int index = screen.scroll * 5 + slot;
             int[] c = screen.card(slot);
             int x = c[0], y = c[1], w = c[2], h = c[3];
             boolean add = index == total - 1;
@@ -122,10 +122,10 @@ final class CrosshairPane {
     void click(double x, double y, boolean doubleClick) {
         List<String> list = shown();
         int total = list.size() + 2;
-        for (int slot = 0; slot < 12 && screen.scroll * 4 + slot < total; slot++) {
+        for (int slot = 0; slot < 15 && screen.scroll * 5 + slot < total; slot++) {
             int[] c = screen.card(slot);
             if (!PackScreen.in(x, y, c[0], c[1], c[2], c[3])) continue;
-            int index = screen.scroll * 4 + slot;
+            int index = screen.scroll * 5 + slot;
             if (index == total - 1) {
                 choose();
                 return;
@@ -143,6 +143,9 @@ final class CrosshairPane {
             }
             return;
         }
+        // the preview panel is drawn shifted to the left side
+        x += 597;
+        y -= 34;
         if (PackScreen.in(x, y, 685, 116, 187, 164)) {
             backdrop = (backdrop + 1) % BACKDROPS.length;
         } else if (PackScreen.in(x, y, 685, 314, 30, 22)) {
