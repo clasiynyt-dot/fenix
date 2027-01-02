@@ -295,6 +295,12 @@ public class PackScreen extends Screen {
         int tint = opacity * 255 / 100 << 24 | 0xFFFFFF;
         // the light rim is a full rectangle, so it would whiten a see-through window
         if (opacity == 100) Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
+        if (themeIndex() == 0) {
+            int alpha = 0xF0 * opacity / 100 << 24;
+            Ui.gradient(g, 54, 39, 906, 501, alpha | 0x171033, alpha | 0x07151C);
+            aurora(g);
+            return;
+        }
         Identifier id = picture("full", themeIndex());
         for (int i = 0; i < corner.length; i++) {
             int inset = corner[i];
@@ -306,7 +312,6 @@ public class PackScreen extends Screen {
         int top = 39 + corner.length;
         g.blit(RenderPipelines.GUI_TEXTURED, id, 54, top, 0, top - 39 + 9, 852, 501 - corner.length - top, 852, 480, tint);
         Ui.round(g, 54, 39, 906, 501, 0x8C * opacity / 100 << 24 | 0x08090C);
-        if (themeIndex() == 0) aurora(g);
     }
 
     /** Three slow ribbons of northern lights behind the content. */
@@ -546,7 +551,7 @@ public class PackScreen extends Screen {
             }
         }
         int dx = -597;
-        pill(g, 685 + dx, 447, 86, 27, Lang.t("Цвет"), false);
+        pill(g, 685 + dx, 447, 86, 27, Lang.t("Тема"), false);
         pill(g, 782 + dx, 447, 90, 27, Lang.t("Готово"), true);
     }
 
@@ -582,8 +587,20 @@ public class PackScreen extends Screen {
             boolean chosen = theme == themeIndex();
             if (chosen) Ui.glow(g, c[0], y, c[0] + c[2], y + c[3], 0xFFFFFF);
             box(g, c[0], y, c[2], c[3], 0, chosen ? 0xFFFFFFFF : 0x40FFFFFF);
-            g.blit(RenderPipelines.GUI_TEXTURED, picture("full", theme), c[0] + 4, y + 4, 0, 0, c[2] - 8, c[3] - 36,
-                    c[2] - 8, c[3] - 36);
+            int px = c[0] + 8, py = y + 10, pw = c[2] - 16, ph = c[3] - 44;
+            if (theme == 0) {
+                g.fill(px, py, px + pw, py + ph, 0xFF120E2A);
+                int[] tones = {0x8B5CF6, 0x2DD4BF, 0xD946EF};
+                for (int x = 0; x < pw; x += 4) {
+                    for (int r = 0; r < 3; r++) {
+                        int top = py + 12 + r * 24 + (int) (Math.sin(x / 26.0 + r * 2) * 9);
+                        g.fill(px + x, top, Math.min(px + x + 4, px + pw), top + 14, 0x28000000 | tones[r]);
+                        g.fill(px + x, top + 14, Math.min(px + x + 4, px + pw), top + 24, 0x70000000 | tones[r]);
+                    }
+                }
+            } else {
+                g.blit(RenderPipelines.GUI_TEXTURED, picture("full", theme), px, py, 0, 0, pw, ph, pw, ph);
+            }
             centered(g, Lang.t(THEMES[theme].name()), c[0] + c[2] / 2f, y + c[3] - 22, c[2], 1.3f, 0xFFFFFFFF);
         }
     }
@@ -600,36 +617,40 @@ public class PackScreen extends Screen {
     }
 
     private void configs(GuiGraphicsExtractor g) {
-        box(g, 71, 102, 420, 382, 0x0CFFFFFF, 0x30FFFFFF);
-        pill(g, 83, 112, 230, 22, Lang.t("+ Создать конфиг"), true);
+        box(g, 71, 102, 221, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        pill(g, 83, 112, 197, 24, Lang.t("+ Создать конфиг"), true);
         scroll = Math.clamp(scroll, 0, Math.max(0, presets.size() - 8));
         for (int row = 0; row < 8 && scroll + row < presets.size(); row++) {
             Presets.Preset p = presets.get(scroll + row);
             int y = 144 + row * 40;
             boolean chosen = scroll + row == preset;
-            box(g, 83, y, 396, 36, over(83, y, 396, 36) ? 0x1CFFFFFF : 0x0AFFFFFF,
+            box(g, 83, y, 197, 36, over(83, y, 197, 36) ? 0x1CFFFFFF : 0x0AFFFFFF,
                     chosen ? look().accent() : 0x30FFFFFF);
-            text(g, font.plainSubstrByWidth(p.name, 120), 93, y + 14, 1, 0xFFFFFFFF);
-            for (int i = 0; i < Math.min(8, p.packs.size()); i++) packPicture(g, p.packs.get(i), 222 + i * 31, y + 5, 26);
+            text(g, font.plainSubstrByWidth(p.name, 90), 93, y + 14, 1, 0xFFFFFFFF);
+            for (int i = 0; i < Math.min(3, p.packs.size()); i++) packPicture(g, p.packs.get(i), 188 + i * 29, y + 5, 26);
         }
-        if (presets.isEmpty()) text(g, Lang.t("Конфигов пока нет"), 92, 160, 1.2f, 0x99FFFFFF);
-        text(g, Lang.t("Перетащи сюда ZIP от друга, чтобы добавить"), 83, 468, 1, 0x99FFFFFF);
-        box(g, 505, 102, 384, 382, 0x0CFFFFFF, 0x30FFFFFF);
+        if (presets.isEmpty()) centered(g, Lang.t("Конфигов пока нет"), 181, 166, 190, 1, 0x99FFFFFF);
+        box(g, 304, 102, 585, 382, 0x0CFFFFFF, 0x30FFFFFF);
         if (preset < 0 || preset >= presets.size()) {
-            centered(g, Lang.t("Выбери конфиг слева"), 697, 200, 360, 1.3f, 0x99FFFFFF);
+            int accent = look().accent() & 0xFFFFFF;
+            for (int i = 0; i < 3; i++) Ui.disc(g, 596, 230, 46 - i * 12, (0x18 + i * 0x18) << 24 | accent);
+            centered(g, "+", 596, 219, 60, 3, 0xFFFFFFFF);
+            centered(g, Lang.t("Собери свой набор паков"), 596, 298, 540, 1.6f, 0xFFFFFFFF);
+            centered(g, Lang.t("Выбери паки в каталоге, затем создай конфиг"), 596, 326, 540, 1, 0x99FFFFFF);
+            centered(g, Lang.t("Перетащи сюда ZIP от друга, чтобы добавить"), 596, 456, 540, 1, 0x99FFFFFF);
             return;
         }
         Presets.Preset p = presets.get(preset);
-        text(g, p.name, 520, 116, 1.8f, 0xFFFFFFFF);
-        for (int i = 0; i < Math.min(18, p.packs.size()); i++) {
-            int x = 520 + i % 6 * 59, y = 142 + i / 6 * 59;
-            box(g, x, y, 54, 54, 0x0AFFFFFF, 0x30FFFFFF);
-            packPicture(g, p.packs.get(i), x + 8, y + 8, 38);
+        text(g, p.name, 320, 116, 1.8f, 0xFFFFFFFF);
+        for (int i = 0; i < Math.min(27, p.packs.size()); i++) {
+            int x = 320 + i % 9 * 62, y = 146 + i / 9 * 62;
+            box(g, x, y, 56, 56, 0x0AFFFFFF, 0x30FFFFFF);
+            packPicture(g, p.packs.get(i), x + 9, y + 9, 38);
         }
-        if (p.packs.size() > 18) text(g, "+" + (p.packs.size() - 18), 522, 322, 1, 0xCCFFFFFF);
+        if (p.packs.size() > 27) text(g, "+" + (p.packs.size() - 27), 322, 340, 1, 0xCCFFFFFF);
         for (int i = 0; i < ACTIONS.length; i++) {
             String label = i == 5 && confirmDelete ? "Точно удалить?" : ACTIONS[i];
-            pill(g, 520 + i % 2 * 179, 396 + i / 2 * 27, 175, 22, Lang.t(label), i == 0);
+            pill(g, 320 + i % 3 * 188, 412 + i / 3 * 32, 180, 26, Lang.t(label), i == 0);
         }
     }
 
@@ -982,12 +1003,12 @@ public class PackScreen extends Screen {
     }
 
     private void clickConfigs(double x, double y) {
-        if (in(x, y, 83, 112, 230, 22)) {
+        if (in(x, y, 83, 112, 197, 24)) {
             askName("Имя конфига", "", n -> saveAs(n, null));
             return;
         }
         for (int row = 0; row < 8 && scroll + row < presets.size(); row++) {
-            if (in(x, y, 83, 144 + row * 40, 396, 36)) {
+            if (in(x, y, 83, 144 + row * 40, 197, 36)) {
                 preset = scroll + row;
                 confirmDelete = false;
                 return;
@@ -995,7 +1016,7 @@ public class PackScreen extends Screen {
         }
         if (preset < 0 || preset >= presets.size()) return;
         for (int i = 0; i < ACTIONS.length; i++) {
-            if (in(x, y, 520 + i % 2 * 179, 396 + i / 2 * 27, 175, 22)) {
+            if (in(x, y, 320 + i % 3 * 188, 412 + i / 3 * 32, 180, 26)) {
                 action(i);
                 return;
             }
