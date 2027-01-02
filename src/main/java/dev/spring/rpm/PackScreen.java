@@ -263,6 +263,8 @@ public class PackScreen extends Screen {
     }
 
     void text(GuiGraphicsExtractor g, String value, float x, float y, float size, int color) {
+        // white text takes the chosen text colour
+        if ((color & 0xFFFFFF) == 0xFFFFFF) color = color & 0xFF000000 | config.textColor;
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(size, size);
@@ -279,7 +281,7 @@ public class PackScreen extends Screen {
     void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
         Ui.corner = boxCorner;
         Ui.round(g, x, y, x + w, y + h, border);
-        Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0C0C11 & 0x00FFFFFF | 0xB0000000);
+        Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, 0xB0000000 | config.cardColor);
         Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, fill);
     }
 
@@ -324,7 +326,9 @@ public class PackScreen extends Screen {
         if (opacity == 100) Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
         if (themeIndex() == 0) {
             int alpha = 0xF0 * opacity / 100 << 24;
-            Ui.gradient(g, 54, 39, 906, 501, alpha | 0x171033, alpha | 0x07151C);
+            boolean own = config.backColor != 0;
+            Ui.gradient(g, 54, 39, 906, 501, alpha | (own ? config.backColor : 0x171033),
+                    alpha | (own ? config.backColor : 0x07151C));
             aurora(g);
             return;
         }
@@ -719,6 +723,12 @@ public class PackScreen extends Screen {
             {-1, 0x3FE0B0, 60, 85, 10, 0}, {-1, 0xFFB02E, 25, 100, 20, 0}, {-1, 0xC9C9D4, 25, 100, 40, 0},
             {-1, 0x8FD8FF, 100, 60, 0, 0}, {-1, 0xFFD84A, 0, 100, 20, 0}};
 
+    private static final String[] LAYERS = {"Фон", "Карточки", "Текст"};
+    private static final int[][] SHADES = {
+            {0, 0x05050A, 0x1A0B24, 0x071A24, 0x0C1F14, 0x24100C},
+            {0x0C0C11, 0x000000, 0x25143A, 0x0E2740, 0x123022, 0x3A1620},
+            {0xFFFFFF, 0xE9DDFF, 0xCFF4FF, 0xD8FFE0, 0xFFF0C8, 0xFFD6E4}};
+
     private void settings(GuiGraphicsExtractor g) {
         settingsTab = Math.clamp(settingsTab, 0, 4);
         for (int i = 0; i < 5; i++) {
@@ -760,6 +770,16 @@ public class PackScreen extends Screen {
                 g.fill(85 + x, 202, 87 + x, 214, 0xFF000000 | Palette.rainbow(x / 350.0));
             }
             pill(g, 85, 226, 350, 24, "HEX  #" + String.format("%06X", config.custom), config.color < 0);
+            int[] used = {config.backColor, config.cardColor, config.textColor};
+            for (int row = 0; row < 3; row++) {
+                int y = 264 + row * 52;
+                text(g, Lang.t(LAYERS[row]), 85, y, 1, 0xFFFFFFFF);
+                for (int i = 0; i < 6; i++) {
+                    int x = 85 + i * 44, shade = SHADES[row][i];
+                    pill(g, x, y + 14, 40, 24, shade == 0 && row == 0 ? "A" : "", used[row] == shade);
+                    if (shade != 0 || row != 0) Ui.round(g, x + 10, y + 18, x + 30, y + 34, 0xFF000000 | shade);
+                }
+            }
         } else if (settingsTab == 2) {
             box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
             text(g, Lang.t("Окно"), 85, 144, 1.3f, 0xFFFFFFFF);
@@ -867,6 +887,15 @@ public class PackScreen extends Screen {
                 if (in(x, y, 85 + i * 44, 164, 40, 24)) {
                     config.color = i;
                     Palette.apply(config);
+                    config.save();
+                }
+            }
+            for (int row = 0; row < 3; row++) {
+                for (int i = 0; i < 6; i++) {
+                    if (!in(x, y, 85 + i * 44, 278 + row * 52, 40, 24)) continue;
+                    if (row == 0) config.backColor = SHADES[0][i];
+                    else if (row == 1) config.cardColor = SHADES[1][i];
+                    else config.textColor = SHADES[2][i];
                     config.save();
                 }
             }

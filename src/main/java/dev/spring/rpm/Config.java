@@ -64,6 +64,10 @@ public class Config {
     public int[][] styles = new int[3][];
     /** Set once the extra sections (sky, water and so on) have been added. */
     public boolean extraSections;
+    /** Night sky of the Aurora theme (0 keeps its own), card base and text colour, all RRGGBB. */
+    public int backColor;
+    public int cardColor = 0x0C0C11;
+    public int textColor = 0xFFFFFF;
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */
