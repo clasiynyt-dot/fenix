@@ -44,14 +44,14 @@ public class PackScreen extends Screen {
     }
 
     // 0..7 are the seasons tab, 8..15 the custom tab
-    static final Theme[] THEMES = {theme("Прозрачная", 0xFFE8ECF8), theme("Зимняя", 0xFF9CD4FF),
+    static final Theme[] THEMES = {theme("Сияние", 0xFFB58CFF), theme("Зимняя", 0xFF9CD4FF),
             theme("Летняя", 0xFFB8F56A), theme("Мрамор", 0xFFD8D8D8), theme("Осенняя", 0xFFFFB84A),
             theme("Хэллоуин", 0xFFFF9A3C), theme("Весенняя", 0xFFFFA8D4), theme("Неоновая", 0xFF4FE8FF),
             theme("Жидкий хром", 0xFFFFFFFF), theme("Багровый", 0xFFFF6B7C), theme("Фиалковый", 0xFFC4A0FF),
             theme("Океан", 0xFF7FDCFF), theme("Изумруд", 0xFF8CF5BC), theme("Закат", 0xFFFFC080),
             theme("Золото", 0xFFFFD970), theme("Сакура", 0xFFFFC8E0)};
     static final int[] PANEL_BOTTOM = new int[THEMES.length];
-    private static final int[] LOGO = {0xFF9FB4FF, 0xFF6FC8FF, 0xFF8CE63C, 0xFF9A9AAA, 0xFFFF9A1A, 0xFFFF7A00,
+    private static final int[] LOGO = {0xFFB58CFF, 0xFF6FC8FF, 0xFF8CE63C, 0xFF9A9AAA, 0xFFFF9A1A, 0xFFFF7A00,
             0xFFFF6FB4, 0xFF00E5FF, 0xFF8FA0C0, 0xFFFF4A5E, 0xFFB27CFF, 0xFF3FC8FF, 0xFF3FE89A, 0xFFFF9A4A,
             0xFFFFC83A, 0xFFFF8FC0};
     // how far each row of a corner is pulled in: the window, the boxes and the buttons
@@ -298,6 +298,27 @@ public class PackScreen extends Screen {
         int top = 39 + corner.length;
         g.blit(RenderPipelines.GUI_TEXTURED, id, 54, top, 0, top - 39 + 9, 852, 501 - corner.length - top, 852, 480);
         Ui.round(g, 54, 39, 906, 501, 0x8C08090C);
+        if (themeIndex() == 0) aurora(g);
+    }
+
+    /** Three slow ribbons of northern lights behind the content. */
+    private void aurora(GuiGraphicsExtractor g) {
+        double time = Util.getMillis() / 2600.0;
+        int[] tones = {0x8B5CF6, 0x2DD4BF, 0xD946EF};
+        for (int r = 0; r < tones.length; r++) {
+            for (int x = 90; x < 870; x += 6) {
+                double fade = Math.sin(Math.PI * (x - 90) / 780.0);
+                int top = (int) (70 + r * 55 + Math.sin(x / 95.0 + time + r * 2) * 26
+                        + Math.sin(x / 41.0 - time * 0.7) * 9);
+                int height = (int) (70 + Math.sin(x / 63.0 + time * 1.3 + r) * 28);
+                // brightest near the lower edge, like real aurora curtains
+                for (int band = 0; band < 5; band++) {
+                    int alpha = (int) ((band + 1) * 8 * fade);
+                    g.fill(x, top + height * band / 5, x + 6, top + height * (band + 1) / 5,
+                            alpha << 24 | tones[r]);
+                }
+            }
+        }
     }
 
     @Override
