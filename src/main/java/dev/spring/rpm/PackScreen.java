@@ -210,14 +210,22 @@ public class PackScreen extends Screen {
         return category == 4 ? ITEM_TABS : new String[0];
     }
 
+    /** Text typed into the search pill; empty shows everything. */
+    private String query = "";
+
+    private boolean found(Config.Entry e) {
+        return e.file.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
+    }
+
     private List<Config.Entry> shown() {
         if (!cross && category == 4 && tab.isEmpty()) tab = ITEM_TABS[0];
         if (page == FAVORITES) {
-            return config.packs.stream().filter(e -> config.favorites.contains(e.file)).toList();
+            return config.packs.stream().filter(e -> config.favorites.contains(e.file) && found(e)).toList();
         }
         return config.packs.stream()
                 .filter(e -> e.category == category && (category != 4 || tab.equals(e.sub)
                         || tab.equals(ITEM_TABS[0]) && (e.sub == null || e.sub.isEmpty())))
+                .filter(this::found)
                 .toList();
     }
 
@@ -602,6 +610,10 @@ public class PackScreen extends Screen {
             }
         }
         int dx = -597;
+        if (!cross) {
+            pill(g, 79, 141, 205, 18, query.isEmpty() ? "⌕ " + Lang.t("Поиск по пакам")
+                    : "✕ " + font.plainSubstrByWidth(query, 160), !query.isEmpty());
+        }
         pill(g, 685 + dx, 447, 86, 27, Lang.t("Тема"), false);
         pill(g, 782 + dx, 447, 90, 27, Lang.t("Готово"), true);
     }
@@ -1208,7 +1220,17 @@ public class PackScreen extends Screen {
             clickConfigs(x, y);
             return true;
         }
-        if (in(x + 597, y, 685, 447, 86, 27)) {
+        if (!cross && in(x, y, 79, 141, 205, 18)) {
+            if (query.isEmpty()) {
+                askName("Поиск по пакам", "", value -> {
+                    query = value;
+                    scroll = 0;
+                });
+            } else {
+                query = "";
+                scroll = 0;
+            }
+        } else if (in(x + 597, y, 685, 447, 86, 27)) {
             picking = true;
             pickTab = themeIndex() / 8;
         } else if (in(x + 597, y, 782, 447, 90, 27)) {
