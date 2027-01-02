@@ -92,6 +92,7 @@ public class PackScreen extends Screen {
     private CrosshairPane pane;
     /** Slider being dragged: 0 opacity, 1 dimming, -1 none. */
     private int slider = -1;
+    private int settingsTab;
     private List<Presets.Preset> presets = List.of();
     private int preset = -1;
     private boolean confirmDelete;
@@ -631,46 +632,59 @@ public class PackScreen extends Screen {
         found = result;
     }
 
-    private void settings(GuiGraphicsExtractor g) {
-        box(g, 71, 102, 380, 382, 0x0CFFFFFF, 0x30FFFFFF);
-        text(g, Lang.t("Язык"), 85, 116, 1.3f, 0xFFFFFFFF);
-        pill(g, 85, 134, 170, 24, "Русский", config.language == 0);
-        pill(g, 265, 134, 170, 24, "English", config.language == 1);
-        text(g, Lang.t("Цвет"), 85, 176, 1.3f, 0xFFFFFFFF);
-        for (int i = 0; i < Palette.NAMES.length; i++) {
-            int x = 85 + i * 44;
-            pill(g, x, 194, 40, 24, i == 0 ? "A" : "", config.color == i);
-            if (i > 0) Ui.round(g, x + 10, 198, x + 30, 214, Palette.ACCENT[i]);
-        }
-        for (int x = 0; x < 350; x += 2) {
-            g.fill(85 + x, 232, 87 + x, 244, 0xFF000000 | Palette.rainbow(x / 350.0));
-        }
-        pill(g, 85, 262, 350, 24, "HEX  #" + String.format("%06X", config.custom), config.color < 0);
-        slider(g, 322, "Прозрачность", config.opacity, 30, 100);
-        slider(g, 350, "Затемнение", config.dim, 0, 80);
-        text(g, Lang.t("Размер меню"), 85, 386, 1, 0xFFFFFFFF);
-        pill(g, 235, 378, 40, 24, "−", false);
-        centered(g, config.size + "%", 335, 386, 80, 1, 0xFFFFFFFF);
-        pill(g, 395, 378, 40, 24, "+", false);
-        pill(g, 85, 418, 350, 24, Lang.t(config.fastSwap ? "Быстрая загрузка: ВКЛ" : "Быстрая загрузка: ВЫКЛ"),
-                config.fastSwap);
-        pill(g, 85, 448, 170, 24, Lang.t("Файл для друга"), false);
-        pill(g, 265, 448, 170, 24, Lang.t("Открыть папку"), false);
+    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно"};
 
-        box(g, 465, 102, 424, 382, 0x0CFFFFFF, 0x30FFFFFF);
-        text(g, Lang.t("Добавить свой ресурспак в мод"), 479, 116, 1.3f, 0xFFFFFFFF);
-        pill(g, 479, 134, 396, 24, "◀ " + Lang.t(categoryName(addCategory)) + " ▶", false);
-        centered(g, Lang.t("⇩ Перетащи сюда ZIP-файл"), 677, 172, 390, 1.2f, 0xFF9CD4FF);
-        scroll = Math.clamp(scroll, 0, Math.max(0, found.size() - 8));
-        for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
-            String name = found.get(scroll + row);
-            int y = 194 + row * 35;
-            box(g, 479, y, 396, 31, over(479, y, 396, 31) ? 0x1CFFFFFF : 0x0AFFFFFF, 0x30FFFFFF);
-            Previews.Preview p = Previews.get(name, addCategory);
-            if (p.icon() != null) icon(g, p, 485, y + 4, 23);
-            text(g, font.plainSubstrByWidth(name, 340), 516, y + 12, 1, 0xFFFFFFFF);
+    private void settings(GuiGraphicsExtractor g) {
+        settingsTab = Math.clamp(settingsTab, 0, 2);
+        for (int i = 0; i < 3; i++) {
+            pill(g, 71 + i * 114, 102, 110, 20, Lang.t(SETTING_TABS[i]), settingsTab == i);
         }
-        if (found.isEmpty()) text(g, Lang.t("Новых паков в папке нет"), 479, 200, 1, 0x99FFFFFF);
+        if (settingsTab == 0) {
+            box(g, 71, 130, 380, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Язык"), 85, 144, 1.3f, 0xFFFFFFFF);
+            pill(g, 85, 164, 170, 24, "Русский", config.language == 0);
+            pill(g, 265, 164, 170, 24, "English", config.language == 1);
+            pill(g, 85, 206, 350, 24, Lang.t(config.fastSwap ? "Быстрая загрузка: ВКЛ" : "Быстрая загрузка: ВЫКЛ"),
+                    config.fastSwap);
+            pill(g, 85, 244, 170, 24, Lang.t("Файл для друга"), false);
+            pill(g, 265, 244, 170, 24, Lang.t("Открыть папку"), false);
+
+            box(g, 465, 130, 424, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Добавить свой ресурспак в мод"), 479, 144, 1.3f, 0xFFFFFFFF);
+            pill(g, 479, 168, 396, 24, "◀ " + Lang.t(categoryName(addCategory)) + " ▶", false);
+            centered(g, Lang.t("⇩ Перетащи сюда ZIP-файл"), 677, 196, 390, 1.2f, 0xFF9CD4FF);
+            scroll = Math.clamp(scroll, 0, Math.max(0, found.size() - 8));
+            for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
+                String name = found.get(scroll + row);
+                int y = 200 + row * 34;
+                box(g, 479, y, 396, 31, over(479, y, 396, 31) ? 0x1CFFFFFF : 0x0AFFFFFF, 0x30FFFFFF);
+                Previews.Preview p = Previews.get(name, addCategory);
+                if (p.icon() != null) icon(g, p, 485, y + 4, 23);
+                text(g, font.plainSubstrByWidth(name, 340), 516, y + 12, 1, 0xFFFFFFFF);
+            }
+            if (found.isEmpty()) text(g, Lang.t("Новых паков в папке нет"), 479, 214, 1, 0x99FFFFFF);
+        } else if (settingsTab == 1) {
+            box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Цвет"), 85, 144, 1.3f, 0xFFFFFFFF);
+            for (int i = 0; i < Palette.NAMES.length; i++) {
+                int x = 85 + i * 44;
+                pill(g, x, 164, 40, 24, i == 0 ? "A" : "", config.color == i);
+                if (i > 0) Ui.round(g, x + 10, 168, x + 30, 184, Palette.ACCENT[i]);
+            }
+            for (int x = 0; x < 350; x += 2) {
+                g.fill(85 + x, 202, 87 + x, 214, 0xFF000000 | Palette.rainbow(x / 350.0));
+            }
+            pill(g, 85, 226, 350, 24, "HEX  #" + String.format("%06X", config.custom), config.color < 0);
+        } else {
+            box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Окно"), 85, 144, 1.3f, 0xFFFFFFFF);
+            slider(g, 160, "Прозрачность", config.opacity, 30, 100);
+            slider(g, 200, "Затемнение", config.dim, 0, 80);
+            text(g, Lang.t("Размер меню"), 85, 244, 1, 0xFFFFFFFF);
+            pill(g, 235, 236, 40, 24, "−", false);
+            centered(g, config.size + "%", 335, 244, 80, 1, 0xFFFFFFFF);
+            pill(g, 395, 236, 40, 24, "+", false);
+        }
     }
 
     private void slider(GuiGraphicsExtractor g, int y, String label, int value, int min, int max) {
@@ -706,60 +720,71 @@ public class PackScreen extends Screen {
     }
 
     private void clickSettings(double x, double y) {
-        if (in(x, y, 229, 322, 162, 52)) {
-            slider = y < 348 ? 0 : 1;
-            slide(x);
-        } else if (in(x, y, 235, 378, 40, 24) || in(x, y, 395, 378, 40, 24)) {
-            config.size = Math.clamp(config.size + (x < 300 ? -5 : 5), 70, 115);
-            config.save();
-        }
-        if (in(x, y, 85, 134, 170, 24) || in(x, y, 265, 134, 170, 24)) {
-            config.language = x < 260 ? 0 : 1;
-            Lang.english = config.language == 1;
-            config.save();
-        } else if (in(x, y, 85, 418, 350, 24)) {
-            config.fastSwap = !config.fastSwap;
-            config.save();
-            say(config.fastSwap ? "Нажмите «Готово», чтобы применить" : "Паки будут грузиться полностью");
-        } else if (in(x, y, 85, 448, 170, 24)) {
-            minecraft.gui.setScreen(new FriendScreen(this));
-        } else if (in(x, y, 265, 448, 170, 24)) {
-            FriendScreen.open(minecraft.getResourcePackDirectory(), false);
-        } else if (in(x, y, 479, 134, 396, 24)) {
-            int count = CATEGORIES.length + config.categories.size();
-            addCategory = Math.floorMod(addCategory + (x < 677 ? -1 : 1), count);
-        }
-        for (int i = 0; i < Palette.NAMES.length; i++) {
-            if (in(x, y, 85 + i * 44, 194, 40, 24)) {
-                config.color = i;
-                Palette.apply(config);
-                config.save();
-            }
-        }
-        if (in(x, y, 85, 228, 350, 20)) {
-            slider = 2;
-            slide(x);
-        } else if (in(x, y, 85, 262, 350, 24)) {
-            askName("Цвет HEX", String.format("#%06X", config.custom), value -> {
-                String hex = value.replace("#", "");
-                if (!hex.matches("[0-9a-fA-F]{6}")) {
-                    say("Нужно 6 символов, например #A45BF0");
-                    return;
-                }
-                setColor(Integer.parseInt(hex, 16));
-                config.save();
-            });
-        }
-        for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
-            if (in(x, y, 479, 194 + row * 35, 396, 31)) {
-                addPack(found.get(scroll + row));
-                refreshFound();
+        for (int i = 0; i < 3; i++) {
+            if (in(x, y, 71 + i * 114, 102, 110, 20)) {
+                settingsTab = i;
                 return;
             }
         }
+        if (settingsTab == 0) {
+            if (in(x, y, 85, 164, 170, 24) || in(x, y, 265, 164, 170, 24)) {
+                config.language = x < 260 ? 0 : 1;
+                Lang.english = config.language == 1;
+                config.save();
+            } else if (in(x, y, 85, 206, 350, 24)) {
+                config.fastSwap = !config.fastSwap;
+                config.save();
+                say(config.fastSwap ? "Нажмите «Готово», чтобы применить" : "Паки будут грузиться полностью");
+            } else if (in(x, y, 85, 244, 170, 24)) {
+                minecraft.gui.setScreen(new FriendScreen(this));
+            } else if (in(x, y, 265, 244, 170, 24)) {
+                FriendScreen.open(minecraft.getResourcePackDirectory(), false);
+            } else if (in(x, y, 479, 168, 396, 24)) {
+                int count = CATEGORIES.length + config.categories.size();
+                addCategory = Math.floorMod(addCategory + (x < 677 ? -1 : 1), count);
+            }
+            for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
+                if (in(x, y, 479, 200 + row * 34, 396, 31)) {
+                    addPack(found.get(scroll + row));
+                    refreshFound();
+                    return;
+                }
+            }
+        } else if (settingsTab == 1) {
+            for (int i = 0; i < Palette.NAMES.length; i++) {
+                if (in(x, y, 85 + i * 44, 164, 40, 24)) {
+                    config.color = i;
+                    Palette.apply(config);
+                    config.save();
+                }
+            }
+            if (in(x, y, 85, 200, 350, 16)) {
+                slider = 2;
+                slide(x);
+            } else if (in(x, y, 85, 226, 350, 24)) {
+                askName("Цвет HEX", String.format("#%06X", config.custom), value -> {
+                    String hex = value.replace("#", "");
+                    if (!hex.matches("[0-9a-fA-F]{6}")) {
+                        say("Нужно 6 символов, например #A45BF0");
+                        return;
+                    }
+                    setColor(Integer.parseInt(hex, 16));
+                    config.save();
+                });
+            }
+        } else {
+            if (in(x, y, 229, 156, 162, 28)) {
+                slider = 0;
+                slide(x);
+            } else if (in(x, y, 229, 196, 162, 28)) {
+                slider = 1;
+                slide(x);
+            } else if (in(x, y, 235, 236, 40, 24) || in(x, y, 395, 236, 40, 24)) {
+                config.size = Math.clamp(config.size + (x < 300 ? -5 : 5), 70, 115);
+                config.save();
+            }
+        }
     }
-
-    /* ---------- name dialog ---------- */
 
     private void nameDialog(GuiGraphicsExtractor g) {
         Ui.corner = new int[] {10, 7, 5, 4, 3, 2, 1, 1, 1};

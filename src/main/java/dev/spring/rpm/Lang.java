@@ -17,7 +17,7 @@ final class Lang {
             Демон=Demon|Обычный тотем=Plain totem|★ Избранное=★ Favorites|Кресты=Crosses|Точки=Dots|Круги=Circles|\
             Свои=Custom|Стандарт=Default|+ Свой=+ Add|‹ Назад=‹ Back|Назад=Back|Сбросить тему=Reset theme|\
             Сбросить=Reset|Применить=Apply|Мод для друга=Mod for a friend|✎ Студия=✎ Studio|Студия=Studio|\
-            Выбрано: =Selected: |Выберите тему=Choose a theme|Активная: =Active: |Сияние=Aurora|Цвет HEX=HEX color|Нужно 6 символов, например #A45BF0=Enter 6 characters, like #A45BF0|Прозрачность=Opacity|Затемнение=Dimming|Размер меню=Menu size|Зимняя=Winter|\
+            Выбрано: =Selected: |Выберите тему=Choose a theme|Активная: =Active: |Сияние=Aurora|Общие=General|Цвета=Colors|Окно=Window|Цвет HEX=HEX color|Нужно 6 символов, например #A45BF0=Enter 6 characters, like #A45BF0|Прозрачность=Opacity|Затемнение=Dimming|Размер меню=Menu size|Зимняя=Winter|\
             Летняя=Summer|Чёрно-серая=Black and grey|Осенняя=Autumn|Хэллоуин=Halloween|Настройки=Settings|\
             Язык=Language|Цвет=Color|Как в теме=Theme color|Жёлтый=Yellow|Красный=Red|Серый=Grey|Зелёный=Green|\
             Чёрный=Black|Голубой=Cyan|Перетащите ZIP в окно игры=Drag a ZIP into the game window|\
