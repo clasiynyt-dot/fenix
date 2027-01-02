@@ -24,7 +24,7 @@ final class Lang {
             Клик: предпросмотр, двойной клик: применить=Click: preview, double click: apply|\
             Нажмите ✕ ещё раз, чтобы удалить файл=Click ✕ again to delete the file|\
             PNG: перетащите в окно или положите в =PNG: drop into the window or put into |\
-            Выберите категорию слева=Choose a category|Перенесён: =Moved to: |Порядок изменён: дальше в списке — выше приоритет=Order changed: later means higher priority|\
+            Выберите категорию сверху=Choose a category|Перенесён: =Moved to: |Порядок изменён: дальше в списке — выше приоритет=Order changed: later means higher priority|\
             Убран из библиотеки. Файл сохранён=Removed from the library, file kept|\
             Стандартный вид: нажмите «Применить»=Default look: press Apply|Стандартный прицел=Default crosshair|\
             Стандартный=Default|✔ Применён: =✔ Applied: |Применено паков: =Packs applied: |\
