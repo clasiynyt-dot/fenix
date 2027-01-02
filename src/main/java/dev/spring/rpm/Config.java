@@ -48,6 +48,8 @@ public class Config {
     public int language;
     /** Index in Palette, 0 keeps the theme colours. */
     public int color;
+    /** Own accent as RRGGBB, used while color is -1. */
+    public int custom = 0xA45BF0;
     /** Menu look, all in percent: window opacity, extra dimming around it, menu size. */
     public int opacity = 100;
     public int dim;

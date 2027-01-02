@@ -613,10 +613,14 @@ public class PackScreen extends Screen {
         pill(g, 265, 134, 170, 24, "English", config.language == 1);
         text(g, Lang.t("Цвет"), 85, 176, 1.3f, 0xFFFFFFFF);
         for (int i = 0; i < Palette.NAMES.length; i++) {
-            int x = 85 + i % 2 * 180, y = 194 + i / 2 * 30;
-            pill(g, x, y, 170, 24, Lang.t(Palette.NAMES[i]), config.color == i);
-            if (i > 0) Ui.round(g, x + 8, y + 6, x + 20, y + 18, Palette.ACCENT[i]);
+            int x = 85 + i * 44;
+            pill(g, x, 194, 40, 24, i == 0 ? "A" : "", config.color == i);
+            if (i > 0) Ui.round(g, x + 10, 198, x + 30, 214, Palette.ACCENT[i]);
         }
+        for (int x = 0; x < 350; x += 2) {
+            g.fill(85 + x, 232, 87 + x, 244, 0xFF000000 | Palette.rainbow(x / 350.0));
+        }
+        pill(g, 85, 262, 350, 24, "HEX  #" + String.format("%06X", config.custom), config.color < 0);
         slider(g, 322, "Прозрачность", config.opacity, 30, 100);
         slider(g, 350, "Затемнение", config.dim, 0, 80);
         text(g, Lang.t("Размер меню"), 85, 386, 1, 0xFFFFFFFF);
@@ -653,7 +657,17 @@ public class PackScreen extends Screen {
         text(g, value + "%", 435 - font.width(value + "%"), y + 8, 1, 0x99FFFFFF);
     }
 
+    private void setColor(int rgb) {
+        config.color = -1;
+        config.custom = rgb;
+        Palette.apply(config);
+    }
+
     private void slide(double x) {
+        if (slider == 2) {
+            setColor(Palette.rainbow(Math.clamp((x - 85) / 350, 0, 1)));
+            return;
+        }
         double t = Math.clamp((x - 235) / 150, 0, 1);
         if (slider == 0) config.opacity = 30 + (int) Math.round(t * 70);
         else config.dim = (int) Math.round(t * 80);
@@ -691,11 +705,25 @@ public class PackScreen extends Screen {
             addCategory = Math.floorMod(addCategory + (x < 677 ? -1 : 1), count);
         }
         for (int i = 0; i < Palette.NAMES.length; i++) {
-            if (in(x, y, 85 + i % 2 * 180, 194 + i / 2 * 30, 170, 24)) {
+            if (in(x, y, 85 + i * 44, 194, 40, 24)) {
                 config.color = i;
                 Palette.apply(config);
                 config.save();
             }
+        }
+        if (in(x, y, 85, 228, 350, 20)) {
+            slider = 2;
+            slide(x);
+        } else if (in(x, y, 85, 262, 350, 24)) {
+            askName("Цвет HEX", String.format("#%06X", config.custom), value -> {
+                String hex = value.replace("#", "");
+                if (!hex.matches("[0-9a-fA-F]{6}")) {
+                    say("Нужно 6 символов, например #A45BF0");
+                    return;
+                }
+                setColor(Integer.parseInt(hex, 16));
+                config.save();
+            });
         }
         for (int row = 0; row < 8 && scroll + row < found.size(); row++) {
             if (in(x, y, 479, 194 + row * 35, 396, 31)) {

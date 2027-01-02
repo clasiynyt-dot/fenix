@@ -16,14 +16,37 @@ final class Palette {
         return picked;
     }
 
+    private static int shade(int rgb, int percent) {
+        int r = (rgb >> 16 & 0xFF) * percent / 100;
+        int g = (rgb >> 8 & 0xFF) * percent / 100;
+        int b = (rgb & 0xFF) * percent / 100;
+        return r << 16 | g << 8 | b;
+    }
+
+    /** Bright colour at a point of the rainbow, hue from 0 to 1. */
+    static int rainbow(double hue) {
+        int rgb = 0;
+        for (int offset : new int[] {0, 4, 2}) {
+            double k = Math.abs((hue * 6 + offset) % 6 - 3) - 1;
+            rgb = rgb << 8 | (int) (80 + 175 * Math.clamp(k, 0.0, 1.0));
+        }
+        return rgb;
+    }
+
     static void apply(Config config) {
-        int c = Math.floorMod(config.color, NAMES.length);
-        picked = c != 0;
+        boolean own = config.color < 0;
+        int c = own ? 0 : Math.floorMod(config.color, NAMES.length);
+        picked = own || c != 0;
+        int accent = 0xFF000000 | config.custom;
+        // the window takes a deep shade of the chosen colour
+        int top = 0xE8000000 | shade(config.custom, 22);
+        int bottom = 0xF0000000 | shade(config.custom, 40);
         for (int i = 0; i < ORIGINAL.length; i++) {
             PackScreen.Theme t = ORIGINAL[i];
-            PackScreen.THEMES[i] = c == 0 ? t
+            PackScreen.THEMES[i] = own ? new PackScreen.Theme(t.name(), top, 0x28FFFFFF, accent, 0xFFFFFFFF)
+                    : c == 0 ? t
                     : new PackScreen.Theme(t.name(), TOP[c], 0x28FFFFFF, ACCENT[c], 0xFFFFFFFF);
-            PackScreen.PANEL_BOTTOM[i] = c == 0 ? ORIGINAL_BOTTOM[i] : BOTTOM[c];
+            PackScreen.PANEL_BOTTOM[i] = own ? bottom : c == 0 ? ORIGINAL_BOTTOM[i] : BOTTOM[c];
         }
     }
 }
