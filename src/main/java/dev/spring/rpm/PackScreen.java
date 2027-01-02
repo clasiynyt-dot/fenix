@@ -89,6 +89,10 @@ public class PackScreen extends Screen {
     private int pickTab;
     private boolean sharing;
     private long closing;
+    private long openedAt;
+    /** When the visible set of cards last changed, and which set it is. */
+    private long cardsAt;
+    private String cardsKey = "";
     private CrosshairPane pane;
     /** Slider being dragged: 0 opacity, 1 dimming, -1 none. */
     private int slider = -1;
@@ -333,6 +337,10 @@ public class PackScreen extends Screen {
             return;
         }
         scale = Math.min(width / 960f, height / 540f) * 0.86f * Math.clamp(config.size, 70, 115) / 100f;
+        // the window grows softly on opening and shrinks on closing
+        if (openedAt == 0) openedAt = Util.getMillis();
+        float grown = closing == 0 ? Ui.ease(openedAt, 220) : 1 - Ui.ease(closing, 140);
+        scale *= 0.9f + 0.1f * grown;
         g.fill(0, 0, width, height, Math.clamp(config.dim, 0, 80) * 255 / 100 << 24);
         originX = (width - 960 * scale) / 2;
         originY = (height - 540 * scale) / 2;
@@ -441,10 +449,18 @@ public class PackScreen extends Screen {
         List<Config.Entry> list = shown();
         int total = cardCount();
         scroll = Math.clamp(scroll, 0, Math.max(0, (total + 4) / 5 - 3));
+        String key = page + ":" + category + ":" + tab;
+        if (!key.equals(cardsKey)) {
+            cardsKey = key;
+            cardsAt = Util.getMillis();
+        }
         for (int slot = 0; slot < 15 && scroll * 5 + slot < total; slot++) {
             int index = scroll * 5 + slot;
             int[] c = card(slot);
-            int x = c[0], y = c[1], w = c[2], h = c[3];
+            // cards rise into place one after another
+            float rise = Ui.ease(cardsAt + slot * 25L, 220);
+            if (rise <= 0) continue;
+            int x = c[0], y = c[1] + Math.round((1 - rise) * 18), w = c[2], h = c[3];
             boolean hover = over(x, y, w, h) && dragEntry == null;
             Config.Entry e = entryAt(list, index);
             boolean add = page == CATALOG && index == total - 1;
