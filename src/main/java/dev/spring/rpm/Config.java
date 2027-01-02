@@ -54,6 +54,12 @@ public class Config {
     public int opacity = 100;
     public int dim;
     public int size = 100;
+    /** Corner rounding, percent of the full shape. */
+    public int corners = 100;
+    public boolean aurora = true;
+    public boolean spin = true;
+    public boolean motion = true;
+    public boolean sounds = true;
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */

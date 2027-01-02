@@ -56,8 +56,11 @@ public class PackScreen extends Screen {
             0xFFFFC83A, 0xFFFF8FC0};
     // how far each row of a corner is pulled in: the window, the boxes and the buttons
     private static final int[] WINDOW_CORNER = {34, 29, 25, 22, 19, 17, 15, 13, 11, 10, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1, 1, 1};
+    private int[] windowCorner = WINDOW_CORNER;
     private static final int[] BOX_CORNER = {19, 15, 12, 10, 8, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1};
+    private int[] boxCorner = BOX_CORNER;
     private static final int[] PILL_CORNER = {16, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1};
+    private int[] pillCorner = PILL_CORNER;
 
     private static final int CATALOG = 0;
     private static final int FAVORITES = 1;
@@ -90,6 +93,7 @@ public class PackScreen extends Screen {
     private boolean sharing;
     private long closing;
     private long openedAt;
+    private int shapedFor = 100;
     /** When the visible set of cards last changed, and which set it is. */
     private long cardsAt;
     private String cardsKey = "";
@@ -250,7 +254,7 @@ public class PackScreen extends Screen {
 
     /** A thin rounded border with a glass fill. */
     void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
-        Ui.corner = BOX_CORNER;
+        Ui.corner = boxCorner;
         Ui.round(g, x, y, x + w, y + h, border);
         Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0C0C11 & 0x00FFFFFF | 0xB0000000);
         Ui.round(g, x + 1, y + 1, x + w - 1, y + h - 1, fill);
@@ -265,7 +269,7 @@ public class PackScreen extends Screen {
     void pill(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean chosen) {
         boolean hover = over(x, y, w, h);
         if (chosen) Ui.glow(g, x, y, x + w, y + h, look().accent() & 0xFFFFFF);
-        Ui.corner = PILL_CORNER;
+        Ui.corner = pillCorner;
         Ui.round(g, x, y, x + w, y + h, chosen ? look().accent() : hover ? 0x50FFFFFF : 0x22FFFFFF);
         centered(g, label, x + w / 2f, y + (h - 8) / 2f + 0.5f, w - 6, 1, chosen ? ink(look().accent()) : 0xFFFFFFFF);
     }
@@ -289,7 +293,7 @@ public class PackScreen extends Screen {
 
     /** The theme picture fills the window itself, row by row where the corners are round. */
     void window(GuiGraphicsExtractor g) {
-        int[] corner = WINDOW_CORNER;
+        int[] corner = windowCorner;
         Ui.corner = corner;
         int opacity = Math.clamp(config.opacity, 30, 100);
         int tint = opacity * 255 / 100 << 24 | 0xFFFFFF;
@@ -316,6 +320,7 @@ public class PackScreen extends Screen {
 
     /** Three slow ribbons of northern lights behind the content. */
     private void aurora(GuiGraphicsExtractor g) {
+        if (!config.aurora) return;
         double time = Util.getMillis() / 2600.0;
         int[] tones = {0x8B5CF6, 0x2DD4BF, 0xD946EF};
         for (int r = 0; r < tones.length; r++) {
@@ -344,7 +349,7 @@ public class PackScreen extends Screen {
         scale = Math.min(width / 960f, height / 540f) * 0.86f * Math.clamp(config.size, 70, 115) / 100f;
         // the window grows softly on opening and shrinks on closing
         if (openedAt == 0) openedAt = Util.getMillis();
-        float grown = closing == 0 ? Ui.ease(openedAt, 220) : 1 - Ui.ease(closing, 140);
+        float grown = !config.motion ? 1 : closing == 0 ? Ui.ease(openedAt, 220) : 1 - Ui.ease(closing, 140);
         scale *= 0.9f + 0.1f * grown;
         g.fill(0, 0, width, height, Math.clamp(config.dim, 0, 80) * 255 / 100 << 24);
         originX = (width - 960 * scale) / 2;
@@ -352,6 +357,12 @@ public class PackScreen extends Screen {
         mx = (mouseX - originX) / scale;
         my = (mouseY - originY) / scale;
         Lang.english = config.language == 1;
+        if (config.corners != shapedFor) {
+            shapedFor = config.corners;
+            windowCorner = shaped(WINDOW_CORNER);
+            boxCorner = shaped(BOX_CORNER);
+            pillCorner = shaped(PILL_CORNER);
+        }
 
         g.pose().pushMatrix();
         g.pose().translate(originX, originY);
@@ -393,6 +404,10 @@ public class PackScreen extends Screen {
         }
     }
 
+    private int[] shaped(int[] base) {
+        return java.util.Arrays.stream(base).map(v -> v * Math.clamp(config.corners, 0, 100) / 100).toArray();
+    }
+
     private void header(GuiGraphicsExtractor g) {
         text(g, "Aurora", 76, 57, 2.4f, 0xFFFFFFFF);
         // a colour picked in the settings wins over the theme's own
@@ -416,7 +431,7 @@ public class PackScreen extends Screen {
         for (int col = 0; col < 24 && sideScroll + col < sideCount(); col++) {
             int i = sideScroll + col, x = 74 + col * 34;
             boolean hover = over(x, 99, 32, 30);
-            Ui.corner = PILL_CORNER;
+            Ui.corner = pillCorner;
             if (i == (cross ? crosshairRow() : category)) {
                 Ui.glow(g, x, 99, x + 32, 129, look().accent() & 0xFFFFFF);
                 Ui.round(g, x, 99, x + 32, 129, look().accent());
@@ -463,7 +478,7 @@ public class PackScreen extends Screen {
             int index = scroll * 5 + slot;
             int[] c = card(slot);
             // cards rise into place one after another
-            float rise = Ui.ease(cardsAt + slot * 25L, 220);
+            float rise = config.motion ? Ui.ease(cardsAt + slot * 25L, 220) : 1;
             if (rise <= 0) continue;
             int x = c[0], y = c[1] + Math.round((1 - rise) * 18), w = c[2], h = c[3];
             boolean hover = over(x, y, w, h) && dragEntry == null;
@@ -536,11 +551,11 @@ public class PackScreen extends Screen {
             int accent = look().accent() & 0xFFFFFF;
             // glowing pedestal in the menu colour
             for (int i = 0; i < 3; i++) {
-                Ui.corner = PILL_CORNER;
+                Ui.corner = pillCorner;
                 Ui.round(g, 125 + i * 10, 398 + i * 2, 237 - i * 10, 410 - i * 2, (0x30 + i * 0x30) << 24 | accent);
             }
             if (focus != null && config.packs.contains(focus)) {
-                float turn = (float) Math.max(0.08, Math.abs(Math.cos(Util.getMillis() / 900.0)));
+                float turn = !config.spin ? 1 : (float) Math.max(0.08, Math.abs(Math.cos(Util.getMillis() / 900.0)));
                 g.pose().pushMatrix();
                 g.pose().translate(181, 372);
                 g.pose().scale(turn, 1);
@@ -669,11 +684,15 @@ public class PackScreen extends Screen {
         found = result;
     }
 
-    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно"};
+    private static final String[] SETTING_TABS = {"Общие", "Цвета", "Окно", "Эффекты"};
+
+    private static final String[] SHAPES = {"Прямые", "Чуть-чуть", "Обычные", "Круглые"};
+    private static final int[] SHAPE_VALUES = {0, 25, 60, 100};
+    private static final String[] EFFECTS = {"Сияние за меню", "Крутящийся предмет", "Анимации", "Звуки меню"};
 
     private void settings(GuiGraphicsExtractor g) {
-        settingsTab = Math.clamp(settingsTab, 0, 2);
-        for (int i = 0; i < 3; i++) {
+        settingsTab = Math.clamp(settingsTab, 0, 3);
+        for (int i = 0; i < 4; i++) {
             pill(g, 71 + i * 114, 102, 110, 20, Lang.t(SETTING_TABS[i]), settingsTab == i);
         }
         if (settingsTab == 0) {
@@ -712,7 +731,7 @@ public class PackScreen extends Screen {
                 g.fill(85 + x, 202, 87 + x, 214, 0xFF000000 | Palette.rainbow(x / 350.0));
             }
             pill(g, 85, 226, 350, 24, "HEX  #" + String.format("%06X", config.custom), config.color < 0);
-        } else {
+        } else if (settingsTab == 2) {
             box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
             text(g, Lang.t("Окно"), 85, 144, 1.3f, 0xFFFFFFFF);
             slider(g, 160, "Прозрачность", config.opacity, 30, 100);
@@ -721,6 +740,17 @@ public class PackScreen extends Screen {
             pill(g, 235, 236, 40, 24, "−", false);
             centered(g, config.size + "%", 335, 244, 80, 1, 0xFFFFFFFF);
             pill(g, 395, 236, 40, 24, "+", false);
+            text(g, Lang.t("Углы"), 85, 284, 1.3f, 0xFFFFFFFF);
+            for (int i = 0; i < 4; i++) {
+                pill(g, 85 + i * 114, 304, 108, 24, Lang.t(SHAPES[i]), config.corners == SHAPE_VALUES[i]);
+            }
+        } else {
+            box(g, 71, 130, 818, 354, 0x0CFFFFFF, 0x30FFFFFF);
+            text(g, Lang.t("Эффекты"), 85, 144, 1.3f, 0xFFFFFFFF);
+            boolean[] on = {config.aurora, config.spin, config.motion, config.sounds};
+            for (int i = 0; i < 4; i++) {
+                pill(g, 85, 168 + i * 34, 350, 26, Lang.t(EFFECTS[i]) + ": " + Lang.t(on[i] ? "ВКЛ" : "ВЫКЛ"), on[i]);
+            }
         }
     }
 
@@ -757,7 +787,7 @@ public class PackScreen extends Screen {
     }
 
     private void clickSettings(double x, double y) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             if (in(x, y, 71 + i * 114, 102, 110, 20)) {
                 settingsTab = i;
                 return;
@@ -809,7 +839,13 @@ public class PackScreen extends Screen {
                     config.save();
                 });
             }
-        } else {
+        } else if (settingsTab == 2) {
+            for (int i = 0; i < 4; i++) {
+                if (in(x, y, 85 + i * 114, 304, 108, 24)) {
+                    config.corners = SHAPE_VALUES[i];
+                    config.save();
+                }
+            }
             if (in(x, y, 229, 156, 162, 28)) {
                 slider = 0;
                 slide(x);
@@ -818,6 +854,15 @@ public class PackScreen extends Screen {
                 slide(x);
             } else if (in(x, y, 235, 236, 40, 24) || in(x, y, 395, 236, 40, 24)) {
                 config.size = Math.clamp(config.size + (x < 300 ? -5 : 5), 70, 115);
+                config.save();
+            }
+        } else {
+            for (int i = 0; i < 4; i++) {
+                if (!in(x, y, 85, 168 + i * 34, 350, 26)) continue;
+                if (i == 0) config.aurora = !config.aurora;
+                else if (i == 1) config.spin = !config.spin;
+                else if (i == 2) config.motion = !config.motion;
+                else config.sounds = !config.sounds;
                 config.save();
             }
         }
@@ -915,6 +960,10 @@ public class PackScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (config.sounds) {
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance
+                    .forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
         double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
         pressX = x;
         pressY = y;
