@@ -90,6 +90,8 @@ public class PackScreen extends Screen {
     private boolean sharing;
     private long closing;
     private CrosshairPane pane;
+    /** Slider being dragged: 0 opacity, 1 dimming, -1 none. */
+    private int slider = -1;
     private List<Presets.Preset> presets = List.of();
     private int preset = -1;
     private boolean confirmDelete;
@@ -286,18 +288,21 @@ public class PackScreen extends Screen {
     void window(GuiGraphicsExtractor g) {
         int[] corner = WINDOW_CORNER;
         Ui.corner = corner;
-        Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
+        int opacity = Math.clamp(config.opacity, 30, 100);
+        int tint = opacity * 255 / 100 << 24 | 0xFFFFFF;
+        // the light rim is a full rectangle, so it would whiten a see-through window
+        if (opacity == 100) Ui.round(g, 53, 38, 907, 502, 0x60FFFFFF);
         Identifier id = picture("full", themeIndex());
         for (int i = 0; i < corner.length; i++) {
             int inset = corner[i];
             for (int y : new int[] {39 + i, 500 - i}) {
                 g.blit(RenderPipelines.GUI_TEXTURED, id, 54 + inset, y, inset, y - 39 + 9, 852 - inset * 2, 1,
-                        852, 480);
+                        852, 480, tint);
             }
         }
         int top = 39 + corner.length;
-        g.blit(RenderPipelines.GUI_TEXTURED, id, 54, top, 0, top - 39 + 9, 852, 501 - corner.length - top, 852, 480);
-        Ui.round(g, 54, 39, 906, 501, 0x8C08090C);
+        g.blit(RenderPipelines.GUI_TEXTURED, id, 54, top, 0, top - 39 + 9, 852, 501 - corner.length - top, 852, 480, tint);
+        Ui.round(g, 54, 39, 906, 501, 0x8C * opacity / 100 << 24 | 0x08090C);
         if (themeIndex() == 0) aurora(g);
     }
 
@@ -328,7 +333,8 @@ public class PackScreen extends Screen {
             minecraft.gui.setScreen(null);
             return;
         }
-        scale = Math.min(width / 960f, height / 540f) * 0.86f;
+        scale = Math.min(width / 960f, height / 540f) * 0.86f * Math.clamp(config.size, 70, 115) / 100f;
+        g.fill(0, 0, width, height, Math.clamp(config.dim, 0, 80) * 255 / 100 << 24);
         originX = (width - 960 * scale) / 2;
         originY = (height - 540 * scale) / 2;
         mx = (mouseX - originX) / scale;
@@ -611,6 +617,12 @@ public class PackScreen extends Screen {
             pill(g, x, y, 170, 24, Lang.t(Palette.NAMES[i]), config.color == i);
             if (i > 0) Ui.round(g, x + 8, y + 6, x + 20, y + 18, Palette.ACCENT[i]);
         }
+        slider(g, 322, "Прозрачность", config.opacity, 30, 100);
+        slider(g, 350, "Затемнение", config.dim, 0, 80);
+        text(g, Lang.t("Размер меню"), 85, 386, 1, 0xFFFFFFFF);
+        pill(g, 235, 378, 40, 24, "−", false);
+        centered(g, config.size + "%", 335, 386, 80, 1, 0xFFFFFFFF);
+        pill(g, 395, 378, 40, 24, "+", false);
         pill(g, 85, 418, 350, 24, Lang.t(config.fastSwap ? "Быстрая загрузка: ВКЛ" : "Быстрая загрузка: ВЫКЛ"),
                 config.fastSwap);
         pill(g, 85, 448, 170, 24, Lang.t("Файл для друга"), false);
@@ -632,6 +644,21 @@ public class PackScreen extends Screen {
         if (found.isEmpty()) text(g, Lang.t("Новых паков в папке нет"), 479, 200, 1, 0x99FFFFFF);
     }
 
+    private void slider(GuiGraphicsExtractor g, int y, String label, int value, int min, int max) {
+        text(g, Lang.t(label), 85, y + 8, 1, 0xFFFFFFFF);
+        int knob = 235 + (Math.clamp(value, min, max) - min) * 150 / (max - min);
+        g.fill(235, y + 11, 385, y + 13, 0x40FFFFFF);
+        g.fill(235, y + 11, knob, y + 13, look().accent());
+        Ui.disc(g, knob, y + 12, 5, 0xFFFFFFFF);
+        text(g, value + "%", 435 - font.width(value + "%"), y + 8, 1, 0x99FFFFFF);
+    }
+
+    private void slide(double x) {
+        double t = Math.clamp((x - 235) / 150, 0, 1);
+        if (slider == 0) config.opacity = 30 + (int) Math.round(t * 70);
+        else config.dim = (int) Math.round(t * 80);
+    }
+
     private void addPack(String name) {
         config.packs.removeIf(e -> e.file.equals(name));
         config.packs.add(new Config.Entry(name, addCategory));
@@ -640,6 +667,13 @@ public class PackScreen extends Screen {
     }
 
     private void clickSettings(double x, double y) {
+        if (in(x, y, 229, 322, 162, 52)) {
+            slider = y < 348 ? 0 : 1;
+            slide(x);
+        } else if (in(x, y, 235, 378, 40, 24) || in(x, y, 395, 378, 40, 24)) {
+            config.size = Math.clamp(config.size + (x < 300 ? -5 : 5), 70, 115);
+            config.save();
+        }
         if (in(x, y, 85, 134, 170, 24) || in(x, y, 265, 134, 170, 24)) {
             config.language = x < 260 ? 0 : 1;
             Lang.english = config.language == 1;
@@ -974,6 +1008,10 @@ public class PackScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (slider >= 0) {
+            slide((event.x() - originX) / scale);
+            return true;
+        }
         if (dragEntry == null) return super.mouseDragged(event, dragX, dragY);
         double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
         if (page == CATALOG && Math.abs(x - pressX) + Math.abs(y - pressY) > 8) dragging = true;
@@ -982,6 +1020,11 @@ public class PackScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (slider >= 0) {
+            slider = -1;
+            config.save();
+            return true;
+        }
         if (dragEntry == null) return super.mouseReleased(event);
         Config.Entry e = dragEntry;
         dragEntry = null;

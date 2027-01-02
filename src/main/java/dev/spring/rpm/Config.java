@@ -48,6 +48,10 @@ public class Config {
     public int language;
     /** Index in Palette, 0 keeps the theme colours. */
     public int color;
+    /** Menu look, all in percent: window opacity, extra dimming around it, menu size. */
+    public int opacity = 100;
+    public int dim;
+    public int size = 100;
     /** Swap flat item packs at once; thin side edges of a held item may keep the old outline. */
     public boolean fastSwap = true;
     /** Pack files still to be deleted. */
